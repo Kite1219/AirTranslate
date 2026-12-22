@@ -1,6 +1,6 @@
 # AirTranslate
 
-One-tap, one-way interpretation for iPhone with iOS 17 or later. Place the phone near the speaker and listen through AirPods or wired headphones. The iPhone mic stays on while the translation plays. The home screen follows the iPhone’s English or Vietnamese language setting.
+One-tap, one-way interpretation for iPhone with iOS 17 or later. Place the phone near the speaker and listen through AirPods or wired headphones. The iPhone mic stays on while the translation plays.
 
 ## Get the unsigned IPA from Windows
 
@@ -26,7 +26,10 @@ A push to `main` runs XcodeGen, the stream checks and an unsigned Release build 
 
 ## Set up once
 
-Hold the gear for **1.5 seconds** while stopped. Enter a dedicated [OpenAI API key](https://platform.openai.com/api-keys), choose **Tiếng Việt** or **English**, and tap **Done**. The key is stored in this device’s Keychain. Never paste a key into this repository, a workflow or a support screenshot. An API account with billing and model access is required.
+Hold the gear for **1.5 seconds** while stopped. Enter a dedicated [OpenAI API key](https://platform.openai.com/api-keys), choose your preferences, and tap **Done**. The key is stored in this device’s Keychain. Never paste a key into this repository, a workflow or a support screenshot. An API account with billing and model access is required.
+
+- **Home screen text** changes the buttons, labels and prompts on the main screen. It follows the iPhone language until you choose **Tiếng Việt (VN)** or **English (EN)**. Your choice is saved. Settings stays in the iPhone language.
+- **Translate into** separately controls the speech you hear and the translated captions you read.
 
 - [gpt-realtime-translate](https://developers.openai.com/api/docs/guides/realtime-translation) is recommended. It detects the source language and streams translation and captions while speech continues. Both [Vietnamese and English](https://developers.openai.com/cookbook/examples/voice_solutions/realtime_translation_guide) are supported.
 - [gpt-live-1.2](https://developers.openai.com/api/docs/guides/voice-websockets?api=live) is a full-duplex conversational model prompted to interpret. Speed is a spoken pace instruction. [Eagerness](https://developers.openai.com/api/docs/guides/live-conversations) affects when it replies during pauses. It may wait longer or occasionally respond conversationally.

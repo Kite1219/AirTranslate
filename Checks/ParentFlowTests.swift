@@ -50,6 +50,36 @@ final class ParentFlowTests: XCTestCase {
         startVi.tap()
         XCTAssertTrue(app.staticTexts["Đeo AirPods để bắt đầu"].waitForExistence(timeout: 3))
         saveScreen("Vietnamese")
+
+        // Switch the existing prompt to English without changing the target or Settings.
+        gear.press(forDuration: 1.8)
+        let english = app.buttons["English (EN)"]
+        XCTAssertTrue(english.waitForExistence(timeout: 5))
+        english.tap()
+        app.buttons["Xong"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Put on your AirPods to start"].exists)
+        XCTAssertTrue(app.staticTexts["Tiếng Việt"].exists)
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Translate into"].exists)
+        XCTAssertTrue(app.staticTexts["Tiếng Việt"].exists)
+        gear.press(forDuration: 1.8)
+        let vietnamese = app.buttons["Tiếng Việt (VN)"]
+        XCTAssertTrue(vietnamese.waitForExistence(timeout: 5))
+        vietnamese.tap()
+        app.buttons["Xong"].tap()
+        XCTAssertTrue(startVi.waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(startVi.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Dịch sang"].exists)
+        XCTAssertTrue(app.staticTexts["Tiếng Việt"].exists)
+        saveScreen("Vietnamese home on English iPhone")
     }
 
     @MainActor

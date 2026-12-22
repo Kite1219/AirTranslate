@@ -13,6 +13,8 @@ struct AirTranslateApp: App {
 }
 
 struct Preferences: DynamicProperty {
+    @AppStorage("homeLanguage") var homeLanguage: Language =
+        Bundle.main.preferredLocalizations.first == "vi" ? .vietnamese : .english
     @AppStorage("language") var language: Language = .vietnamese
     @AppStorage("engine") var engine: Engine = .translate
     @AppStorage("speed") var speed: Speed = .normal

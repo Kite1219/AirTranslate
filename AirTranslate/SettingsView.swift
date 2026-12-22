@@ -34,6 +34,14 @@ struct SettingsView: View {
                     Toggle("Show live captions", isOn: preferences.$captions)
                 }
 
+                Section("Home screen text") {
+                    Picker("Home screen text", selection: preferences.$homeLanguage) {
+                        Text(verbatim: "Tiếng Việt (VN)").tag(Language.vietnamese)
+                        Text(verbatim: "English (EN)").tag(Language.english)
+                    }
+                    .pickerStyle(.segmented)
+                }
+
                 Section {
                     Picker("Engine", selection: preferences.$engine) {
                         ForEach(Engine.allCases, id: \.self) { engine in

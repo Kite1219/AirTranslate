@@ -44,6 +44,7 @@ struct ContentView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .environment(\.locale, Locale(identifier: preferences.homeLanguage.rawValue))
         .background(Color(uiColor: .systemGroupedBackground))
         .onChange(of: scene, initial: true) { _, phase in
             if phase == .active { session.refreshRoute() }

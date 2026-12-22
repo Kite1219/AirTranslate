@@ -30,6 +30,7 @@
 "Remove saved key" = "Xóa khóa đã lưu";
 "Saved in this iPhone’s Keychain. Audio goes directly to OpenAI and uses paid API minutes." = "Khóa được lưu trong Chuỗi khóa của iPhone này. Âm thanh được gửi thẳng đến OpenAI và tính phí API theo phút.";
 "Show live captions" = "Hiện phụ đề trực tiếp";
+"Home screen text" = "Ngôn ngữ màn hình chính";
 "Engine" = "Mô hình";
 "Speed" = "Tốc độ";
 "Slow" = "Chậm";
