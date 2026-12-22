@@ -46,7 +46,7 @@ jobs:
           test "$(plutil -extract UIBackgroundModes.0 raw "$app/Info.plist")" = audio
           test -n "$(plutil -extract NSMicrophoneUsageDescription raw "$app/Info.plist")"
           test -x "$app/AirTranslate"
-          lipo -verify_arch arm64 "$app/AirTranslate"
+          lipo "$app/AirTranslate" -verify_arch arm64
           test ! -d "$app/_CodeSignature"
           /usr/bin/zip -qry AirTranslate.ipa Payload
           unzip -tq AirTranslate.ipa

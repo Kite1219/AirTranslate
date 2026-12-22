@@ -27,17 +27,19 @@ final class AudioManager {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification,
                                             object: nil, queue: .main) { [weak self] _ in
-            self?.checkRoute()
+            MainActor.assumeIsolated { self?.checkRoute() }
         })
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification,
                                             object: nil, queue: .main) { [weak self] note in
             let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-            if type == AVAudioSession.InterruptionType.began.rawValue { self?.interrupt() }
+            if type == AVAudioSession.InterruptionType.began.rawValue {
+                MainActor.assumeIsolated { self?.interrupt() }
+            }
         })
         for name in [AVAudioSession.mediaServicesWereResetNotification,
                      AVAudioSession.mediaServicesWereLostNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                self?.interrupt()
+                MainActor.assumeIsolated { self?.interrupt() }
             })
         }
     }
