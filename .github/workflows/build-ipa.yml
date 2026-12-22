@@ -57,3 +57,20 @@ jobs:
           path: AirTranslate.ipa
           if-no-files-found: error
           compression-level: 0
+      - name: Verify setup and headphone guard on an iPhone simulator
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available | awk -F'[()]' '/iPhone .*Shutdown/ && !seen {print $2; seen=1}')
+          test -n "$device"
+          xcodebuild test -quiet -project AirTranslate.xcodeproj -scheme AirTranslate \
+            -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+            -derivedDataPath build/simulator -resultBundlePath build/ParentFlow.xcresult
+      - name: Collect simulator screenshots
+        if: always() && hashFiles('build/ParentFlow.xcresult/Info.plist') != ''
+        run: xcrun xcresulttool export attachments --path build/ParentFlow.xcresult --output-path build/screens
+      - uses: actions/upload-artifact@v7
+        if: always() && hashFiles('build/screens/*.png') != ''
+        with:
+          name: iPhone-screens
+          path: build/screens/*.png
+          retention-days: 3

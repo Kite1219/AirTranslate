@@ -79,6 +79,7 @@ struct ContentView: View {
                 } onPressingChanged: { pressing in holding = pressing }
                 .disabled(session.running)
                 .opacity(session.running ? 0.4 : 1)
+                .accessibilityIdentifier("settingsGear")
                 .accessibilityLabel("Settings")
                 .accessibilityHint("Touch and hold for 1.5 seconds while stopped.")
                 .accessibilityAddTraits(.isButton)

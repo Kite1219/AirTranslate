@@ -25,4 +25,16 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     scheme:
-      gatherCoverageData: false
+      testTargets: [ParentFlowTests]
+  ParentFlowTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Checks/ParentFlowTests.swift]
+    dependencies:
+      - target: AirTranslate
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kiet.airtranslate.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: AirTranslate
+        SWIFT_VERSION: "5.0"
