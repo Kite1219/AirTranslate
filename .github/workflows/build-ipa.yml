@@ -1,0 +1,59 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: |
+          xcodebuild -version
+          xcrun swift --version
+          xcodegen generate
+      - name: Verify stream contracts
+        run: |
+          xcrun swiftc AirTranslate/TranslationProtocol.swift Checks/main.swift -o "$RUNNER_TEMP/check-stream"
+          "$RUNNER_TEMP/check-stream"
+      - name: Build unsigned iPhone Release
+        run: |
+          xcodebuild -project AirTranslate.xcodeproj -scheme AirTranslate \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -derivedDataPath build build
+      - name: Package and check IPA
+        run: |
+          set -euo pipefail
+          mkdir Payload
+          ditto build/Build/Products/Release-iphoneos/AirTranslate.app Payload/AirTranslate.app
+          app=Payload/AirTranslate.app
+          plutil -lint "$app/Info.plist"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.kiet.airtranslate
+          test "$(plutil -extract UIBackgroundModes.0 raw "$app/Info.plist")" = audio
+          test -n "$(plutil -extract NSMicrophoneUsageDescription raw "$app/Info.plist")"
+          test -x "$app/AirTranslate"
+          lipo -verify_arch arm64 "$app/AirTranslate"
+          test ! -d "$app/_CodeSignature"
+          /usr/bin/zip -qry AirTranslate.ipa Payload
+          unzip -tq AirTranslate.ipa
+          shasum -a 256 AirTranslate.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AirTranslate
+          path: AirTranslate.ipa
+          if-no-files-found: error
+          compression-level: 0
