@@ -4,7 +4,7 @@ One-tap, one-way interpretation for iPhone with iOS 17 or later. Place the phone
 
 ## Get the unsigned IPA from Windows
 
-1. Open [Build unsigned IPA](https://github.com/Kite1219/AirTranslate/actions/workflows/build-ipa.yml). Select a successful run on `main` or use **Run workflow** if you own the repo.
+1. Open [Build unsigned IPA](https://github.com/Kite1219/AirTranslate/actions/workflows/build-ipa.yml). Select a successful run on `main` or use **Run workflow** if you own the repo. The default is `macos-latest`. If Mac capacity is limited, you can select `macos-26-intel` for a manual run. Both produce an arm64 iPhone app.
 2. Sign in to GitHub and download **AirTranslate** under **Artifacts**. Extract the ZIP once to get **AirTranslate.ipa**. Leave the IPA intact.
 3. For your own build, fork this repo, enable Actions in the fork, then use **Run workflow**. To push a local copy to a new empty repo, run the following in its project folder. Replace YOUR-USERNAME with your GitHub login.
 
