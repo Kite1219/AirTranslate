@@ -20,21 +20,28 @@ struct OfflineHost: View {
 private actor Decoder {
     private var model: SpeechFrontEnd?
 
-    func prepare(_ options: TranslationOptions) throws {
-        model = try SpeechFrontEnd(options: options)
+    func prepare(_ options: TranslationOptions, native: Bool) throws {
+        model = try SpeechFrontEnd(options: options, native: native)
     }
 
-    func process(_ bytes: Data, discontinuity: Bool) throws -> [String] {
+    func filter(_ bytes: Data, discontinuity: Bool) throws -> [Float] {
         guard let model else { throw StreamFailure.models }
         if discontinuity { model.resetAfterGap() }
-        return try model.accept(bytes)
+        return try model.inputForApple(bytes)
+    }
+
+    func process(_ bytes: Data, discontinuity: Bool) throws -> RecognitionUpdate {
+        guard let model else { throw StreamFailure.models }
+        if discontinuity { model.resetAfterGap() }
+        let parts = try model.accept(bytes)
+        return RecognitionUpdate(clauses: parts, following: model.following)
     }
 }
 
 private actor Narrator {
     private var voice: VietnameseVoice?
 
-    func prepare() throws { voice = try VietnameseVoice() }
+    func prepare(_ speaker: VietnameseSpeaker) throws { voice = try VietnameseVoice(speaker: speaker) }
 
     func synthesize(_ text: String, multiplier: Float) -> [Float]? {
         voice?.synthesize(text, multiplier: multiplier)
@@ -47,6 +54,10 @@ final class OfflineInterpreter: Identifiable {
     private let audio: AudioManager
     private let decoder = Decoder()
     private let narrator = Narrator()
+    private var recognition: (any EnglishStream)?
+    private var epoch = 0
+    private var reserve = PlaybackReserve()
+    private var generationStarted: ContinuousClock.Instant?
     private let systemVoice = AVSpeechSynthesizer()
     private var stopped = false
     private var speaking: Task<Void, Never>?
@@ -71,21 +82,38 @@ final class OfflineInterpreter: Identifiable {
         do { try await ModelPack.verify() } catch { throw StreamFailure.models }
         guard await OfflinePair.installed() else { throw StreamFailure.languagePack }
         try Task.checkCancellation()
-        try await decoder.prepare(options)
+        if options.language == .vietnamese, options.english.native {
+            if #available(iOS 26.0, *) {
+                do { recognition = try await NativeEnglish(options: options) }
+                catch { throw StreamFailure.englishModel }
+            }
+        }
+        try await decoder.prepare(options, native: recognition != nil)
         try Task.checkCancellation()
         // Pin one voice for the entire session. Previously even a single
         // unfamiliar name could switch between Piper and Apple and back.
         let locale = options.language == .english ? "en-US" : "vi-VN"
-        installedVoice = AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language == locale && !$0.voiceTraits.contains(.isPersonalVoice) }
-            .max { $0.quality.rawValue < $1.quality.rawValue }
+        let speaker = options.english.voice
+        if options.language == .english || speaker == .automatic {
+            installedVoice = AVSpeechSynthesisVoice.speechVoices()
+                .filter { $0.language == locale && !$0.voiceTraits.contains(.isPersonalVoice) }
+                .max { $0.quality.rawValue < $1.quality.rawValue }
+        }
         if installedVoice == nil {
             guard options.language == .vietnamese else { throw StreamFailure.voice }
-            try await narrator.prepare()
+            try await narrator.prepare(speaker)
         }
     }
 
-    func start() {
+    func start() async throws {
+        if #available(iOS 26.0, *), let native = recognition as? NativeEnglish {
+            do {
+                try await native.start(latency: options.latency, receive: { [weak self] in self?.submit($0) },
+                                       failed: { [weak self] in self?.onFailure?(.englishModel) })
+            } catch { throw StreamFailure.englishModel }
+        }
+        try Task.checkCancellation()
+        guard !stopped else { return }
         speaking = Task { await speak() }
         // Installed translation on iOS 26+ is independent of the SwiftUI
         // hierarchy, including when the app is backgrounded or the screen locks.
@@ -101,31 +129,84 @@ final class OfflineInterpreter: Identifiable {
     }
 
     func accept(_ packet: Data, discontinuity: Bool) async throws {
-        if discontinuity { onSkipped?() }
-        let clauses = try await decoder.process(packet, discontinuity: discontinuity)
-        guard !stopped, !clauses.isEmpty else { return }
-        for clause in clauses {
-            if pending.append(.init(text: clause, time: .now)) { onSkipped?() }
+        if discontinuity { epoch += 1; onSkipped?() }
+        if let recognition {
+            let clean = try await decoder.filter(packet, discontinuity: discontinuity)
+            try recognition.append(clean)
+        } else {
+            let update = try await decoder.process(packet, discontinuity: discontinuity)
+            submit(update)
+        }
+    }
+
+    private func submit(_ update: RecognitionUpdate) {
+        guard !stopped, !update.clauses.isEmpty else { return }
+        for (index, clause) in update.clauses.enumerated() {
+            let right = index + 1 < update.clauses.count ? update.clauses[index + 1] : update.following
+            if pending.append(.init(text: clause, time: .now, following: right, epoch: epoch)) {
+                epoch += 1
+                onSkipped?()
+            }
         }
         input.continuation.yield()
     }
 
     func translate(using translator: Translation.TranslationSession) async {
+        let vietnamese = options.language == .vietnamese
+        var context = InterpreterContext()
+        var currentEpoch = 0
+        var quality: Translation.TranslationSession?
+        if #available(iOS 26.4, *), vietnamese, options.latency == .balanced {
+            let assets = LanguageAvailability(preferredStrategy: .highFidelity)
+            if await assets.status(from: OfflinePair.english, to: OfflinePair.vietnamese) == .installed {
+                quality = Translation.TranslationSession(installedSource: OfflinePair.english,
+                    target: OfflinePair.vietnamese, preferredStrategy: .highFidelity)
+            }
+        }
+        var slowUntil = ContinuousClock.now
         do {
             for await _ in input.stream {
                 while !pending.isEmpty && !stopped {
                     let entry = pending.take(combine: true)
-                    let source = entry.text
-                    let result = try await translator.translate(source)
+                    if currentEpoch != entry.epoch {
+                        context = InterpreterContext()
+                        currentEpoch = entry.epoch
+                    }
+                    let source = vietnamese ? InterpreterContext.prepare(entry.text) : entry.text
+                    let began = ContinuousClock.now
+                    let room = pending.isEmpty && translated.count < 2 && began >= slowUntil
+                        && !ProcessInfo.processInfo.isLowPowerModeEnabled
+                        && ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+                    let preferred = room ? (quality ?? translator) : translator
+                    let window = context.request(source: source, following: entry.following,
+                        time: entry.time, useContext: vietnamese && room && options.latency == .balanced)
+                    var candidate: String?
+                    if let window, let result = try? await preferred.translate(window) {
+                        candidate = context.extract(result.targetText, for: source)
+                    }
                     guard !stopped, !Task.isCancelled else { return }
-                    let text = result.targetText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if candidate == nil {
+                        let plain = window == nil ? preferred : translator
+                        do { candidate = try await plain.translate(source).targetText }
+                        catch {
+                            guard !stopped, !Task.isCancelled else { return }
+                            candidate = try await translator.translate(source).targetText
+                        }
+                    }
+                    guard !stopped, !Task.isCancelled else { return }
+                    if began.duration(to: .now) > .milliseconds(850) {
+                        slowUntil = ContinuousClock.now.advanced(by: .seconds(12))
+                    }
+                    let raw = (candidate ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let text = vietnamese ? InterpreterContext.address(raw, source: source, listener: options.english.listener) : raw
                     guard !text.isEmpty else { continue }
-                    if options.captions { onCaption?(text) }
                     if source.contains(where: \.isLetter),
                        source.lowercased().filter(\.isLetter) == text.lowercased().filter(\.isLetter) {
                         continue
                     }
-                    if translated.append(.init(text: text, time: entry.time)) { onSkipped?() }
+                    if options.captions { onCaption?(text) }
+                    let speech = vietnamese ? InterpreterContext.spoken(text) : text
+                    if translated.append(.init(text: speech, time: entry.time, epoch: entry.epoch)) { onSkipped?() }
                     output.continuation.yield()
                 }
             }
@@ -141,12 +222,17 @@ final class OfflineInterpreter: Identifiable {
                 while !translated.isEmpty && !stopped {
                     let rate = catchUp.multiplier(waiting: translated.count - 1, enabled: options.adaptive)
                     let text = translated.take(combine: translated.count >= 3).text
+                    generationStarted = .now
                     if let installedVoice {
                         try await speakWithInstalledVoice(text, voice: installedVoice, multiplier: rate)
-                    } else if let samples = await narrator.synthesize(text, multiplier: rate), !samples.isEmpty {
-                        try await schedule(samples)
                     } else {
-                        onSkipped?()
+                        for phrase in InterpreterContext.breathGroups(text) {
+                            try Task.checkCancellation()
+                            generationStarted = .now
+                            if let samples = await narrator.synthesize(phrase, multiplier: rate), !samples.isEmpty {
+                                try await schedule(samples)
+                            } else { onSkipped?() }
+                        }
                     }
                 }
             }
@@ -173,8 +259,14 @@ final class OfflineInterpreter: Identifiable {
     }
 
     private func schedule(_ samples: [Float]) async throws {
+        if let began = generationStarted {
+            let delta = began.duration(to: .now).components
+            reserve.observe(Double(delta.seconds) + Double(delta.attoseconds) * 1e-18)
+            generationStarted = nil
+        }
+        let limit = reserve.seconds * Double(options.speed.playbackRate)
         for offset in stride(from: 0, to: samples.count, by: 2400) {
-            while audio.bufferedSeconds > 1.6 { try await Task.sleep(for: .milliseconds(40)) }
+            while audio.bufferedSeconds > limit { try await Task.sleep(for: .milliseconds(40)) }
             try Task.checkCancellation()
             guard !stopped else { return }
             try audio.play(samples[offset..<min(samples.count, offset + 2400)])
@@ -183,6 +275,8 @@ final class OfflineInterpreter: Identifiable {
 
     func stop() {
         stopped = true
+        recognition?.stop()
+        recognition = nil
         onCaption = nil
         onFailure = nil
         onSkipped = nil

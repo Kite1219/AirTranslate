@@ -71,7 +71,7 @@ struct ModelPack: Decodable {
         }
     }
 
-    private static func verifyFile(_ url: URL, bytes: Int, digest: String) throws {
+    static func verifyFile(_ url: URL, bytes: Int, digest: String) throws {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         guard try handle.seekToEnd() == UInt64(bytes) else { throw StreamFailure.models }
@@ -130,7 +130,7 @@ struct ModelPack: Decodable {
     }
 }
 
-private final class DownloadProgress: NSObject, URLSessionDownloadDelegate {
+final class DownloadProgress: NSObject, URLSessionDownloadDelegate {
     let report: @Sendable (Int) -> Void
     init(report: @escaping @Sendable (Int) -> Void) { self.report = report }
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,

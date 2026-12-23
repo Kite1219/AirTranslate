@@ -7,6 +7,7 @@ final class AudioManager {
     private var engine: AVAudioEngine?
     private var playback: PlaybackQueue?
     private var input: MicrophoneStream?
+    private var directionalMic: AVAudioSessionPortDescription?
     private var observers: [NSObjectProtocol] = []
     var onRouteChange: ((Bool) -> Void)?
     var onFailure: ((StreamFailure) -> Void)?
@@ -60,7 +61,7 @@ final class AudioManager {
         else if !usesPhoneMic { onFailure?(.microphone) }
     }
 
-    func start(offline: Bool, speed: Speed) throws -> AsyncThrowingStream<MicrophonePacket, Error> {
+    func start(offline: Bool, speed: Speed, directed: Bool) throws -> AsyncThrowingStream<MicrophonePacket, Error> {
         guard hasHeadphones else { throw StreamFailure.headphones }
         try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothA2DP])
         try session.setPrefersInterruptionOnRouteDisconnect(true)
@@ -68,6 +69,17 @@ final class AudioManager {
         do {
             guard let mic = session.availableInputs?.first(where: { $0.portType == .builtInMic })
             else { throw StreamFailure.microphone }
+            if directed, let rear = mic.dataSources?.first(where: {
+                $0.orientation == .back && $0.supportedPolarPatterns?.contains(.cardioid) == true
+            }) {
+                do {
+                    try rear.setPreferredPolarPattern(.cardioid)
+                    try mic.setPreferredDataSource(rear)
+                    directionalMic = mic
+                } catch {
+                    try? rear.setPreferredPolarPattern(nil)
+                }
+            }
             try session.setPreferredInput(mic)
             guard hasHeadphones else { throw StreamFailure.headphones }
             guard usesPhoneMic else { throw StreamFailure.microphone }
@@ -119,6 +131,11 @@ final class AudioManager {
         graph?.stop()
         input?.finish()
         input = nil
+        if let mic = directionalMic {
+            try? mic.preferredDataSource?.setPreferredPolarPattern(nil)
+            try? mic.setPreferredDataSource(nil)
+            directionalMic = nil
+        }
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
     }
 }

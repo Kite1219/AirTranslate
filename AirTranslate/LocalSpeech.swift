@@ -16,12 +16,15 @@ private final class Paths {
 
 /// Owned by the single recognition worker. No model calls run in the audio tap.
 final class SpeechFrontEnd {
+    private var focus: SpeakerFocus?
+    private var active = false
     private var vad: OpaquePointer?
     private var denoiser: OpaquePointer?
     private var english: OpaquePointer?
     private var vietnamese: OpaquePointer?
     private var stream: OpaquePointer?
     private var buffer: ClauseBuffer
+    var following: String { buffer.following }
     private let options: TranslationOptions
     private var delay = [Float]()
     private var preRoll = [Float]()
@@ -32,9 +35,9 @@ final class SpeechFrontEnd {
     private var leveler = SpeechLeveler()
     private var ticks = 0
 
-    init(options: TranslationOptions, folder: URL = ModelPack.folder) throws {
+    init(options: TranslationOptions, folder: URL = ModelPack.folder, native: Bool = false) throws {
         self.options = options
-        buffer = ClauseBuffer(latency: options.latency)
+        buffer = ClauseBuffer(latency: options.latency, english: options.language == .vietnamese)
         let paths = Paths(folder)
         defer { withExtendedLifetime(paths) {} }
         var gate = SherpaOnnxVadModelConfig()
@@ -57,6 +60,8 @@ final class SpeechFrontEnd {
             guard denoiser != nil else { throw StreamFailure.models }
         }
         if options.language == .vietnamese {
+            if options.english.focus { focus = try SpeakerFocus(folder: folder) }
+            if native { return }
             var config = SherpaOnnxOnlineRecognizerConfig()
             config.feat_config.sample_rate = 16000
             config.feat_config.feature_dim = 80
@@ -65,7 +70,28 @@ final class SpeechFrontEnd {
             config.model_config.transducer.joiner = paths.file("en-joiner.onnx")
             config.model_config.tokens = paths.file("en-tokens.txt")
             config.model_config.num_threads = 2
-            english = SherpaOnnxCreateOnlineRecognizer(&config)
+            // Explore three competing token paths in Balanced mode. Keep
+            // greedy search for Instant and when the device is already hot.
+            let balanced = options.latency == .balanced && !thermal.reduced &&
+                ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue &&
+                !ProcessInfo.processInfo.isLowPowerModeEnabled
+            let method = balanced ? "modified_beam_search" : "greedy_search"
+            var hotwords = ""
+            if balanced {
+                let tokens = try String(contentsOf: folder.appending(path: "en-tokens.txt"), encoding: .utf8)
+                let pieces = tokens.split(separator: "\n").compactMap { $0.split(separator: " ").first.map(String.init) }
+                hotwords = options.english.tokenHints(vocabulary: Set(pieces))
+            }
+            english = method.withCString { value in
+                config.decoding_method = value
+                config.max_active_paths = 3
+                return hotwords.withCString { data in
+                    config.hotwords_buf = data
+                    config.hotwords_buf_size = Int32(hotwords.utf8.count)
+                    config.hotwords_score = 0.55
+                    return SherpaOnnxCreateOnlineRecognizer(&config)
+                }
+            }
             guard english != nil else { throw StreamFailure.models }
         } else {
             var config = SherpaOnnxOfflineRecognizerConfig()
@@ -99,19 +125,31 @@ final class SpeechFrontEnd {
         preRoll.removeAll(keepingCapacity: true)
         speechSamples = 0
         lastPass = 0
+        active = false
+        focus?.resetWindow()
         leveler = SpeechLeveler()
-        buffer = ClauseBuffer(latency: options.latency)
+        buffer = ClauseBuffer(latency: options.latency, english: options.language == .vietnamese)
     }
 
-    func accept(_ bytes: Data) throws -> [String] {
+    private func unpack(_ bytes: Data) throws -> [Float] {
         guard bytes.count == 1024 else { throw StreamFailure.microphone }
         let input = bytes.withUnsafeBytes { raw in
             (0..<512).map { Float(raw.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self)) / 32768 }
         }
-        return try accept(samples: input)
+        return input
     }
 
-    func accept(samples: [Float]) throws -> [String] {
+    func accept(_ bytes: Data) throws -> [String] {
+        try accept(samples: unpack(bytes))
+    }
+
+    func inputForApple(_ bytes: Data) throws -> [Float] {
+        let filtered = try condition(unpack(bytes))
+        if !filtered.isEmpty { active = detect(filtered) }
+        return filtered
+    }
+
+    private func condition(_ samples: [Float]) throws -> [Float] {
         ticks += 1
         if ticks % 32 == 0 {
             let wasReduced = thermal.reduced
@@ -121,12 +159,37 @@ final class SpeechFrontEnd {
                 delay.removeAll(keepingCapacity: true)
             }
         }
-        let leveled = english == nil ? samples : leveler.process(samples, speechActive: speechSamples > 0)
+        let leveled = options.language == .english ? samples :
+            leveler.process(samples, speechActive: active, wind: options.cleanup == .wind)
         let cleaned = try clean(leveled)
+        return focus?.process(cleaned) ?? cleaned
+    }
+
+    private func detect(_ cleaned: [Float]) -> Bool {
         SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad, cleaned, Int32(cleaned.count))
         let speaking = SherpaOnnxVoiceActivityDetectorDetected(vad) != 0
         while SherpaOnnxVoiceActivityDetectorEmpty(vad) == 0 { SherpaOnnxVoiceActivityDetectorPop(vad) }
 
+        return speaking
+    }
+
+    func accept(samples: [Float]) throws -> [String] {
+        let cleaned = try condition(samples)
+        guard !cleaned.isEmpty else { return [] }
+        if cleaned.count <= 512 { return try recognize(cleaned) }
+        // Speaker focus returns verified windows in bursts. Preserve the
+        // original 32 ms cadence for endpointing and decoder updates.
+        var result = [String]()
+        for start in stride(from: 0, to: cleaned.count, by: 512) {
+            try Task.checkCancellation()
+            result += try recognize(Array(cleaned[start..<min(cleaned.count, start + 512)]))
+        }
+        return result
+    }
+
+    private func recognize(_ cleaned: [Float]) throws -> [String] {
+        let speaking = detect(cleaned)
+        active = speaking
         if !speaking && speechSamples == 0 {
             preRoll.append(contentsOf: cleaned)
             let lookback = english == nil ? 6144 : 10240
@@ -231,13 +294,19 @@ final class VietnameseVoice {
     private let tts: OpaquePointer
     private let vocabulary: Set<String>
 
-    init(folder: URL = ModelPack.folder) throws {
+    private let speakerID: Int32
+
+    init(folder: URL = ModelPack.folder, speaker: VietnameseSpeaker = .compact) throws {
+        speakerID = speaker.id ?? 0
+        if speaker.id != nil { try ExtraAsset.voices.verify() }
         let dictionary = try String(contentsOf: folder.appending(path: "lexicon-vi.txt"), encoding: .utf8)
         vocabulary = Set(dictionary.split(separator: "\n").map { String($0.prefix { $0 != " " }) })
         let paths = Paths(folder)
         defer { withExtendedLifetime(paths) {} }
         var config = SherpaOnnxOfflineTtsConfig()
-        config.model.vits.model = paths.file("voice.onnx")
+        let extras = Paths(URL.applicationSupportDirectory)
+        defer { withExtendedLifetime(extras) {} }
+        config.model.vits.model = speaker.id == nil ? paths.file("voice.onnx") : extras.file(ExtraAsset.voices.rawValue)
         config.model.vits.tokens = paths.file("voice-tokens.txt")
         config.model.vits.lexicon = paths.file("lexicon-vi.txt")
         config.rule_fsts = paths.file("vietnamese_tn.fst")
@@ -283,7 +352,11 @@ final class VietnameseVoice {
 
     func synthesize(_ text: String, multiplier: Float = 1) -> [Float]? {
         var settings = SherpaOnnxGenerationConfig()
-        settings.speed = multiplier
+        settings.sid = speakerID
+        // Match the published per-speaker timing. The app's speed setting
+        // is then applied uniformly to the audio graph.
+        let lengthScale: Float = (1...3).contains(speakerID) ? 1.2 : 1
+        settings.speed = multiplier / lengthScale
         settings.silence_scale = 0.2
         guard let audio = SherpaOnnxOfflineTtsGenerateWithConfig(tts, pronounce(text), &settings, nil, nil)
         else { return nil }

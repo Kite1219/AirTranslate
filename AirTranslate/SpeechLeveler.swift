@@ -5,18 +5,23 @@ import Foundation
 /// No distance assumption or hardware gain adjustment is needed.
 struct SpeechLeveler {
     private var dc: Float = 0
+    private var secondDC: Float = 0
     private var floor: Float = 0.001
     private var envelope: Float = 0
     private var gain: Float = 1
 
-    mutating func process(_ input: [Float], speechActive: Bool) -> [Float] {
+    mutating func process(_ input: [Float], speechActive: Bool, wind: Bool = false) -> [Float] {
         guard !input.isEmpty else { return [] }
         var out = input
         var power: Float = 0
         var peak: Float = 0
         for i in out.indices {
-            let x = out[i] - dc
-            dc += 0.018 * x
+            var x = out[i] - dc
+            dc += (wind ? 0.033 : 0.018) * x
+            if wind {
+                x -= secondDC
+                secondDC += 0.033 * x
+            }
             power += x * x
             peak = max(peak, abs(x))
             out[i] = x

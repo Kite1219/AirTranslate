@@ -25,8 +25,17 @@ struct Preferences: DynamicProperty {
     @AppStorage("eagerness") var eagerness: Eagerness = .medium
     @AppStorage("captions") var captions = true
 
+    @AppStorage("vnVoice") var voice: VietnameseSpeaker = .automatic
+    @AppStorage("vnAddress") var listener: Listener = .automatic
+    @AppStorage("directedMic") var directed = false
+    @AppStorage("focusSpeaker") var focus = false
+    @AppStorage("nativeEnglish") var native = false
+    @AppStorage("recognitionHints") var phrases = ""
+
     var options: TranslationOptions {
         TranslationOptions(language: language, engine: engine, speed: engine == .offline ? offlineSpeed : speed,
-                           eagerness: eagerness, captions: captions, latency: latency, cleanup: cleanup, adaptive: adaptive)
+                           eagerness: eagerness, captions: captions, latency: latency, cleanup: cleanup, adaptive: adaptive,
+                           english: EnglishSettings(voice: voice, listener: listener, directed: directed,
+                                                    focus: focus, native: native, phrases: phrases))
     }
 }

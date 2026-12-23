@@ -1,8 +1,20 @@
 AirTranslate offline components
 
 The application uses sherpa-onnx 2.0.4 and ONNX Runtime 1.28.2.
-Network downloads during setup come from https://github.com/k2-fsa/sherpa-onnx/releases.
+Setup downloads from https://github.com/k2-fsa/sherpa-onnx/releases and optional voice weights from Hugging Face. Apple manages its own speech and translation downloads.
 AirTranslate does not bundle model weights in the IPA.
+
+Optional regional voices by CakeByVPBank. MIT license according to the model card.
+https://huggingface.co/CakeByVPBank/piper-pgl-v4-vi_VN-version39_epoch39/tree/8ea50134bea762f6a1faac671e1a33c41871289c
+Piper TTS by Michael Hansen, rhasspy/piper-voices, OHF-Voice/piper1-gpl (training fork).
+The local installer adds ONNX metadata for sherpa-onnx. Voice parameters and weights are unchanged.
+
+Optional WeSpeaker ResNet34_LM speaker model by the WeSpeaker project.
+https://github.com/wenet-e2e/wespeaker/blob/master/docs/pretrained.md
+https://huggingface.co/Wespeaker/wespeaker-resnet34-LM
+VoxCeleb models use Creative Commons Attribution 4.0.
+https://creativecommons.org/licenses/by/4.0/
+The application uses the sherpa-onnx export of this model.
 
 NVIDIA FastConformer hybrid streaming, INT8 ONNX conversion from sherpa-onnx
 https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi

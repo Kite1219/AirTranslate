@@ -14,6 +14,20 @@ One-tap, one-way interpretation for **iPhone with iOS 18 or later**. Place the p
 
 Use **Delete speech models** followed by **Set up offline** to repair damaged speech files. Apple manages its shared language packs separately. No recordings or caption history are saved by the app. Ask the speaker for permission before listening.
 
+## English → Vietnamese in trial 1.3
+
+If you already set up 1.2, keep the existing speech files. Select **Offline**, **Tiếng Việt**, **Balanced** and **Normal** noise suppression. Keep catch-up off for a steady speed. Balanced uses the surrounding words when it can isolate the new translation. It waits a little longer for qualifiers such as “but don't cut the sides.” It includes everyday vocabulary for appointments, travel, shopping and salon visits.
+
+Expand **English → Vietnamese** after setup for optional controls. You can leave them all at their defaults.
+
+- **Names or terms** accepts up to 15 comma-separated hints, such as a person's name or a street. These help recognition. They do not force a particular translation.
+- **Vietnamese voice** lets you keep Automatic, use the included Piper voice or download five more voices over Wi-Fi (77 MB). The download selects Yến Nhi (South). Try Ngọc Lan (North) for comparison. Set **How to address the listener** only if you prefer a specific form of address such as cô or chú.
+- **Directional microphone** works best with the back of the iPhone facing the person speaking. The app requests it only on supported microphones. Choose **Wind** for persistent low rumble. Use Normal indoors first.
+- **Focus on first speaker** needs a separate 27 MB download. Switch it on only when one person will speak for a while. Have that person speak first and clearly. Stop and restart for a new person. It may add two seconds, miss replies or let other voices through. It cannot separate people talking simultaneously. The voice reference is discarded when the session ends.
+- **Apple English** on supported iPhones with iOS 26 or later prepares Apple's English speech model over Wi-Fi. Compare it with the standard English recognizer for your speaker's accent. If the system removes its model, prepare it again or switch it off.
+
+To remove the optional voice or speaker downloads, use the corresponding Remove button. Deleting the base pack leaves those downloads intact. Apple manages its own shared resources.
+
 ## Start from the Action button or Control Center
 
 Set up the downloads and microphone permission first. Open Shortcuts, find **AirTranslate → Start Offline Translation** and add that action to a shortcut. Assign it to the [Action button](https://support.apple.com/guide/shortcuts/apdfea15680b/ios) or add the [Shortcut control](https://support.apple.com/guide/shortcuts/apd06a9201d4/ios) to Control Center and choose that shortcut.

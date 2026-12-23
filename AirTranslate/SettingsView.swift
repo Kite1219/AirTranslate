@@ -9,6 +9,8 @@ struct SettingsView: View {
     @State private var keyError = false
     @State private var deleting = false
     @State private var setup = OfflineSetupState()
+    @State private var extras = EnglishDownloads()
+    private var busy: Bool { setup.installing || extras.running != nil }
 
     var body: some View {
         NavigationStack {
@@ -19,6 +21,7 @@ struct SettingsView: View {
                             Text(verbatim: language.label).tag(language)
                         }
                     }
+                    .disabled(busy)
                     Toggle("Show live captions", isOn: preferences.$captions)
                 }
 
@@ -41,7 +44,7 @@ struct SettingsView: View {
                         }
                     }
                     .pickerStyle(.inline)
-                    .disabled(setup.installing)
+                    .disabled(busy)
                     if preferences.engine == .offline {
                         Picker("Speed", selection: preferences.$offlineSpeed) {
                             Text("Slow · 0.82×").tag(Speed.slow)
@@ -74,6 +77,11 @@ struct SettingsView: View {
 
                 if preferences.engine == .offline {
                     OfflineSetup(setup: setup)
+                        .disabled(extras.running != nil)
+                    if preferences.language == .vietnamese && setup.downloaded {
+                        EnglishControls(downloads: extras)
+                            .disabled(setup.installing)
+                    }
                     Section {
                         Toggle("Adaptive catch-up", isOn: preferences.$adaptive)
                     } footer: {
@@ -88,6 +96,9 @@ struct SettingsView: View {
                             Text("Off").tag(Cleanup.off)
                             Text("Normal").tag(Cleanup.normal)
                             Text("Strong").tag(Cleanup.strong)
+                            if preferences.language == .vietnamese || preferences.cleanup == .wind {
+                                Text("Wind").tag(Cleanup.wind)
+                            }
                         }
                     }
                 } else {
@@ -114,16 +125,16 @@ struct SettingsView: View {
             .translationTask(setup.translation) { session in
                 await setup.prepare(session)
             }
-            .onDisappear { setup.transfer?.cancel() }
+            .onDisappear { setup.transfer?.cancel(); extras.task?.cancel() }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { save() }.disabled(setup.installing)
+                    Button("Done") { save() }.disabled(busy)
                 }
             }
             .onChange(of: preferences.engine) { _, engine in
                 if engine == .offline { replacement = "" }
             }
-            .interactiveDismissDisabled(!replacement.isEmpty || setup.installing)
+            .interactiveDismissDisabled(!replacement.isEmpty || busy)
             .confirmationDialog("Remove the API key from this iPhone?", isPresented: $deleting) {
                 Button("Remove saved key", role: .destructive) {
                     do {

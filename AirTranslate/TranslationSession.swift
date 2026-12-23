@@ -63,9 +63,9 @@ final class TranslationSession: ObservableObject {
                 let interpreter = local ? OfflineInterpreter(options: options, audio: self.audio) : nil
                 try await interpreter?.prepare()
                 try Task.checkCancellation()
-                let packets = try self.audio.start(offline: local, speed: options.speed)
+                let packets = try self.audio.start(offline: local, speed: options.speed,
+                    directed: local && options.language == .vietnamese && options.english.directed)
                 UIApplication.shared.isIdleTimerDisabled = true
-                self.watchMicrophone()
                 if let interpreter {
                     interpreter.onFailure = { [weak self] error in self?.fail(error) }
                     interpreter.onSkipped = { [weak self] in self?.reportGap() }
@@ -74,11 +74,13 @@ final class TranslationSession: ObservableObject {
                         self.caption = String((self.caption + (self.caption.isEmpty ? "" : " ") + text).suffix(1600))
                     }
                     self.offline = interpreter
-                    interpreter.start()
+                    try await interpreter.start()
+                    try Task.checkCancellation()
                     self.phase = .translating
                 } else if let credential {
                     self.connect(options, key: credential)
                 }
+                self.watchMicrophone()
                 var expected: UInt64 = 0
                 for try await packet in packets {
                     guard !Task.isCancelled else { return }
@@ -186,6 +188,7 @@ final class TranslationSession: ObservableObject {
         stop()
         phase = .error
         switch reason {
+        case .englishModel: message = "Apple English is unavailable. Turn off Apple English in Settings or download it again."
         case .models: message = "Hold the gear for 1.5 seconds to set up or reinstall offline models."
         case .languagePack: message = "Check the English and Vietnamese downloads in Apple Translate."
         case .voice: message = "Download a voice for this language in iPhone Accessibility settings."

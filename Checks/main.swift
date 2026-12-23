@@ -77,7 +77,7 @@ print("Passed both languages, all Live settings, event decoding, error handling 
 
 var gate = ClauseBuffer(latency: .instant)
 check(gate.observe("Please take a left and then", seconds: 1, final: false).isEmpty)
-check(gate.observe("Please take a left and turn", seconds: 2, final: false) == ["please take a left"])
+check(gate.observe("Please take a left and turn", seconds: 2, final: false) == ["Please take a left"])
 check(gate.observe("Please take a left and turn right", seconds: 3, final: true) == ["and turn right"])
 check(gate.observe("no no", seconds: 0.5, final: true) == ["no no"])
 check(gate.observe("ah ah ah ah ah ah", seconds: 1, final: true).isEmpty)
@@ -145,3 +145,53 @@ for _ in 0..<1800 {
 }
 check(captured == 1800 * 32000)
 print("Passed offline isolation, 30 minutes of packet framing, clause stability, overlap handling and pacing.")
+
+
+// English → Vietnamese trial. Test the bytes and boundaries on both sides
+// of Apple's translation operation without inventing a simulator translation.
+let salonWords = "a little shorter but don't cut the sides".components(separatedBy: " ")
+check(!EnglishBoundary.safe(salonWords, cut: 2))
+check(EnglishBoundary.safe(salonWords, cut: 3))
+check(!EnglishBoundary.safe(salonWords, cut: 5))
+check(!EnglishBoundary.safe(["please", "pay", "twenty", "dollars"], cut: 3))
+check(!EnglishBoundary.safe(["use", "gel", "polish"], cut: 2))
+check(!EnglishBoundary.safe(["my", "credit", "card"], cut: 2))
+var salon = ClauseBuffer(latency: .balanced)
+let request = "a little shorter but don't cut the sides"
+check(salon.observe(request, seconds: 1, final: false).isEmpty)
+check(salon.observe(request, seconds: 1.7, final: false).isEmpty)
+check(salon.observe(request, seconds: 2.5, final: true) == [request])
+_ = salon.observe(request, seconds: 1, final: false)
+check(salon.observe(request, seconds: 3.6, final: false) == ["a little shorter"])
+check(salon.following == "but don't cut the sides")
+check(salon.observe(request, seconds: 4.2, final: true) == ["but don't cut the sides"])
+var revised = ClauseBuffer(latency: .instant)
+_ = revised.observe("take a left and turn", seconds: 1, final: false)
+check(revised.observe("take a left and turn", seconds: 2, final: false) == ["take a left"])
+check(revised.observe("please take a left and turn right", seconds: 3, final: true) == ["and turn right"])
+let settings = EnglishSettings(phrases: "Lily, corner store")
+check(settings.hints.contains("pedicure") && settings.hints.contains("Lily"))
+check(settings.tokenHints(vocabulary: ["▁pe", "dic", "ure"]) == "▁pe dic ure")
+var context = InterpreterContext()
+let now = ContinuousClock.now
+check(context.request(source: "I paid at the bank", following: "", time: now, useContext: true) == nil)
+let contextual = context.request(source: "it was 20 dollars", following: "for the appointment", time: now, useContext: true)
+check(contextual == "I paid at the bank ⟦it was 20 dollars⟧ for the appointment")
+check(context.extract("Tôi đã trả ở ngân hàng ⟦giá là 20 đô la⟧ cho cuộc hẹn", for: "it was 20 dollars") == "giá là 20 đô la")
+check(context.extract("⟦giá là 200 đô la⟧", for: "it was 20 dollars") == nil)
+check(context.extract("Không có dấu phân cách", for: "next") == nil)
+check(context.request(source: "next", following: "", time: now, useContext: true) == nil)
+var expired = InterpreterContext()
+_ = expired.request(source: "my old topic", following: "", time: now, useContext: true)
+check(expired.request(source: "hello", following: "", time: now.advanced(by: .seconds(12)), useContext: true) == nil)
+check(InterpreterContext.prepare("manicure and a penni cure") == "manicure and a pedicure")
+check(InterpreterContext.prepare("a penni cure") == "a penni cure")
+check(InterpreterContext.address("Bạn muốn gì?", source: "Do you want anything?", listener: .co) == "Cô muốn gì?")
+check(InterpreterContext.address("Bạn bè của bạn", source: "Your friends", listener: .ong) == "Bạn bè của bạn")
+check(InterpreterContext.spoken("Đi 5 km") == "Đi 5 ki lô mét")
+var reserve = PlaybackReserve()
+for _ in 0..<50 { reserve.observe(3) }
+check(reserve.seconds <= 2.6 && reserve.seconds > 2.4)
+for _ in 0..<50 { reserve.observe(0.01) }
+check(reserve.seconds >= 0.65 && reserve.seconds < 0.7)
+print("Passed adaptive English boundaries, salon and general vocabulary, context isolation, numbers, forms of address and playback reserve.")
