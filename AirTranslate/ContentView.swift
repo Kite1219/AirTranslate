@@ -5,6 +5,7 @@ struct ContentView: View {
     init(session: TranslationSession) { self.session = session }
     private var preferences = Preferences()
     @Environment(\.scenePhase) private var scene
+    @ObservedObject private var shortcut = ShortcutRequest.shared
     @State private var showSettings = false
     @State private var holding = false
     @State private var taps = 0
@@ -47,13 +48,32 @@ struct ContentView: View {
         .environment(\.locale, Locale(identifier: preferences.homeLanguage.rawValue))
         .background(Color(uiColor: .systemGroupedBackground))
         .background {
-            if let run = session.offline { OfflineHost(run: run).id(run.id) }
+            if #unavailable(iOS 26.0) {
+                if let run = session.offline { OfflineHost(run: run).id(run.id) }
+            }
         }
         .onChange(of: scene, initial: true) { _, phase in
-            if phase == .active { session.refreshRoute() }
+            if phase == .active {
+                session.refreshRoute()
+                handleShortcut()
+            }
+        }
+        .onChange(of: shortcut.pending, initial: true) { _, _ in
+            handleShortcut()
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sensoryFeedback(.impact(weight: .medium), trigger: taps)
+    }
+
+    private func handleShortcut() {
+        guard scene == .active, shortcut.pending else { return }
+        shortcut.pending = false
+        guard !session.running, !showSettings else { return }
+        var options = preferences.options
+        options.engine = .offline
+        options.speed = preferences.offlineSpeed
+        preferences.engine = .offline
+        session.toggle(options)
     }
 
     private var header: some View {

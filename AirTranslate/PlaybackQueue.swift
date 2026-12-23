@@ -12,31 +12,24 @@ final class PlaybackQueue {
     private var queued = 0
     private var generation = 0
     private var timer: Task<Void, Never>?
-    private var tempo: AVAudioUnitTimePitch?
     var seconds: Double { Double(queued) / format.sampleRate }
 
-    init(engine: AVAudioEngine, adaptive: Bool, canPlay: @escaping () -> Bool) throws {
+    init(engine: AVAudioEngine, rate: Float, canPlay: @escaping () -> Bool) throws {
         self.canPlay = canPlay
         guard let mono = AVAudioFormat(standardFormatWithSampleRate: Double(PCM.rate), channels: 1)
         else { throw StreamFailure.interrupted }
         format = mono
         self.engine = engine
         engine.attach(node)
-        if adaptive {
+        if rate != 1 {
             let unit = AVAudioUnitTimePitch()
+            unit.rate = rate
             engine.attach(unit)
             engine.connect(node, to: unit, format: mono)
             engine.connect(unit, to: engine.mainMixerNode, format: mono)
-            tempo = unit
         } else {
             engine.connect(node, to: engine.mainMixerNode, format: mono)
         }
-    }
-
-    func adjust(waiting: Int, remaining: Double) {
-        guard let tempo else { return }
-        tempo.rate = PlaybackPace.next(current: tempo.rate, waiting: waiting,
-                                       buffered: seconds + remaining, adaptive: true)
     }
 
     func enqueue(_ samples: ArraySlice<Float>) throws {

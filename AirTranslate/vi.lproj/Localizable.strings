@@ -71,5 +71,10 @@
 "Strong" = "Mạnh";
 "Hold the gear for 1.5 seconds to set up or reinstall offline models." = "Nhấn giữ bánh răng 1,5 giây để cài hoặc tải lại mô hình ngoại tuyến.";
 "Download a voice for this language in iPhone Accessibility settings." = "Tải giọng đọc cho ngôn ngữ này trong phần Trợ năng của iPhone.";
-"Speech is falling behind. Tap Start to rejoin the conversation." = "Bản dịch bị chậm. Nhấn Bắt đầu để tiếp tục dịch.";
 "iPhone needs to cool down. Try again later." = "iPhone quá nóng. Vui lòng thử lại sau.";
+"Slow · 0.82×" = "Chậm · 0,82×";
+"Normal · 1.00×" = "Bình thường · 1,00×";
+"Fast · 1.22×" = "Nhanh · 1,22×";
+"Speed controls the voice you hear. Turn off catch-up for a steady pace. When on, it can speed up the next phrase by 6% if speech backs up." = "Tốc độ áp dụng cho giọng đọc bản dịch. Tắt tự tăng tốc để giọng đọc đều hơn. Khi bật, câu tiếp theo có thể nhanh hơn 6% nếu bản dịch bị chậm.";
+"Some speech was skipped to stay live." = "Đã bỏ qua một đoạn để theo kịp người nói.";
+"Start Offline Translation" = "Bắt đầu dịch ngoại tuyến";

@@ -60,7 +60,7 @@ final class AudioManager {
         else if !usesPhoneMic { onFailure?(.microphone) }
     }
 
-    func start(offline: Bool = false, adaptive: Bool = false) throws -> AsyncThrowingStream<Data, Error> {
+    func start(offline: Bool, speed: Speed) throws -> AsyncThrowingStream<MicrophonePacket, Error> {
         guard hasHeadphones else { throw StreamFailure.headphones }
         try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothA2DP])
         try session.setPrefersInterruptionOnRouteDisconnect(true)
@@ -74,7 +74,7 @@ final class AudioManager {
 
             let graph = AVAudioEngine()
             let source = try MicrophoneStream(node: graph.inputNode, offline: offline)
-            let queue = try PlaybackQueue(engine: graph, adaptive: adaptive) { [weak self] in
+            let queue = try PlaybackQueue(engine: graph, rate: offline ? speed.playbackRate : 1) { [weak self] in
                 self?.hasHeadphones == true && self?.usesPhoneMic == true
             }
             input = source
@@ -104,10 +104,6 @@ final class AudioManager {
 
     var bufferedSeconds: Double { playback?.seconds ?? 0 }
 
-    func pace(waiting: Int, remaining: Double) {
-        playback?.adjust(waiting: waiting, remaining: remaining)
-    }
-
     func play(_ samples: ArraySlice<Float>) throws {
         guard hasHeadphones else { throw StreamFailure.headphones }
         guard engine?.isRunning == true, usesPhoneMic, let playback else { throw StreamFailure.interrupted }
@@ -127,18 +123,26 @@ final class AudioManager {
     }
 }
 
+struct MicrophonePacket {
+    let data: Data
+    let number: UInt64
+}
+
 /// Only the tap touches the converter and packet accumulator. The callback
 /// consumes the borrowed input synchronously and never waits for the network.
 private final class MicrophoneStream {
     private let converter: AVAudioConverter
     private let format: AVAudioFormat
     private var pcm: PCM
-    private let pipe: (stream: AsyncThrowingStream<Data, Error>, continuation: AsyncThrowingStream<Data, Error>.Continuation)
-    var packets: AsyncThrowingStream<Data, Error> { pipe.stream }
+    private var nextNumber: UInt64 = 0
+    private let offline: Bool
+    private let pipe: (stream: AsyncThrowingStream<MicrophonePacket, Error>, continuation: AsyncThrowingStream<MicrophonePacket, Error>.Continuation)
+    var packets: AsyncThrowingStream<MicrophonePacket, Error> { pipe.stream }
 
     init(node: AVAudioInputNode, offline: Bool) throws {
+        self.offline = offline
         pcm = PCM(packetSize: offline ? 1024 : PCM.packetBytes)
-        pipe = AsyncThrowingStream<Data, Error>.makeStream(bufferingPolicy: .bufferingNewest(offline ? 100 : 8))
+        pipe = AsyncThrowingStream<MicrophonePacket, Error>.makeStream(bufferingPolicy: .bufferingNewest(offline ? 96 : 8))
         let source = node.outputFormat(forBus: 0)
         guard source.sampleRate > 0, source.channelCount > 0,
               let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: offline ? 16000 : Double(PCM.rate),
@@ -175,7 +179,10 @@ private final class MicrophoneStream {
         let bytes = Data(bytes: samples, count: Int(output.frameLength) * MemoryLayout<Int16>.size)
         let sink = pipe.continuation
         pcm.append(bytes) { packet in
-            if case .dropped = sink.yield(packet) { sink.finish(throwing: StreamFailure.interrupted) }
+            let result = sink.yield(MicrophonePacket(data: packet, number: nextNumber))
+            nextNumber &+= 1
+            // Offline can reset the recognizer at a detected discontinuity.
+            if case .dropped = result, !offline { sink.finish(throwing: StreamFailure.interrupted) }
         }
     }
 

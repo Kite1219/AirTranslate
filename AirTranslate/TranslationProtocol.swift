@@ -25,7 +25,7 @@ struct TranslationOptions {
     var captions = true
     var latency: Latency = .balanced
     var cleanup: Cleanup = .normal
-    var adaptive = true
+    var adaptive = false
 
     var service: (any TranslationService)? {
         switch engine {
@@ -81,7 +81,7 @@ struct LiveInterpreter: TranslationService {
 }
 
 enum StreamFailure: Error, Equatable {
-    case models, languagePack, voice, overloaded, hot
+    case models, languagePack, voice, hot
     case network, credentials, access, quota, invalidEvent, rejected, microphone, headphones, interrupted
 
     static func classify(code: String?, type: String?) -> Self {

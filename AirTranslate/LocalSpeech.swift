@@ -28,7 +28,8 @@ final class SpeechFrontEnd {
     private var window = [Float]()
     private var speechSamples = 0
     private var lastPass = 0
-    private var hot = false
+    private var thermal = ThermalRecovery()
+    private var leveler = SpeechLeveler()
     private var ticks = 0
 
     init(options: TranslationOptions, folder: URL = ModelPack.folder) throws {
@@ -38,7 +39,7 @@ final class SpeechFrontEnd {
         defer { withExtendedLifetime(paths) {} }
         var gate = SherpaOnnxVadModelConfig()
         gate.silero_vad.model = paths.file("silero.onnx")
-        gate.silero_vad.threshold = 0.49
+        gate.silero_vad.threshold = options.language == .vietnamese ? 0.42 : 0.49
         gate.silero_vad.min_speech_duration = 0.14
         gate.silero_vad.min_silence_duration = options.latency == .instant ? 0.30 : 0.43
         gate.silero_vad.window_size = 512
@@ -88,6 +89,20 @@ final class SpeechFrontEnd {
         if let denoiser { SherpaOnnxDestroyOnlineSpeechDenoiser(denoiser) }
     }
 
+    func resetAfterGap() {
+        if let stream { SherpaOnnxDestroyOnlineStream(stream) }
+        stream = nil
+        SherpaOnnxVoiceActivityDetectorReset(vad)
+        if let denoiser { SherpaOnnxOnlineSpeechDenoiserReset(denoiser) }
+        delay.removeAll(keepingCapacity: true)
+        window.removeAll(keepingCapacity: true)
+        preRoll.removeAll(keepingCapacity: true)
+        speechSamples = 0
+        lastPass = 0
+        leveler = SpeechLeveler()
+        buffer = ClauseBuffer(latency: options.latency)
+    }
+
     func accept(_ bytes: Data) throws -> [String] {
         guard bytes.count == 1024 else { throw StreamFailure.microphone }
         let input = bytes.withUnsafeBytes { raw in
@@ -99,20 +114,23 @@ final class SpeechFrontEnd {
     func accept(samples: [Float]) throws -> [String] {
         ticks += 1
         if ticks % 32 == 0 {
-            switch ProcessInfo.processInfo.thermalState {
-            case .critical: throw StreamFailure.hot
-            case .serious: hot = true
-            default: break
+            let wasReduced = thermal.reduced
+            try thermal.observe(ProcessInfo.processInfo.thermalState)
+            if wasReduced != thermal.reduced, let denoiser {
+                SherpaOnnxOnlineSpeechDenoiserReset(denoiser)
+                delay.removeAll(keepingCapacity: true)
             }
         }
-        let cleaned = try clean(samples)
+        let leveled = english == nil ? samples : leveler.process(samples, speechActive: speechSamples > 0)
+        let cleaned = try clean(leveled)
         SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad, cleaned, Int32(cleaned.count))
         let speaking = SherpaOnnxVoiceActivityDetectorDetected(vad) != 0
         while SherpaOnnxVoiceActivityDetectorEmpty(vad) == 0 { SherpaOnnxVoiceActivityDetectorPop(vad) }
 
         if !speaking && speechSamples == 0 {
             preRoll.append(contentsOf: cleaned)
-            if preRoll.count > 6144 { preRoll.removeFirst(preRoll.count - 6144) }
+            let lookback = english == nil ? 6144 : 10240
+            if preRoll.count > lookback { preRoll.removeFirst(preRoll.count - lookback) }
             return []
         }
         var chunk = cleaned
@@ -133,7 +151,7 @@ final class SpeechFrontEnd {
             if preRoll.count > 5120 { preRoll.removeFirst(preRoll.count - 5120) }
         } else {
             window.append(contentsOf: chunk)
-            let interval = hot ? 32000 : (options.latency == .instant ? 11200 : 17600)
+            let interval = thermal.reduced ? 32000 : (options.latency == .instant ? 11200 : 17600)
             guard final || speechSamples - lastPass >= interval else { return [] }
             lastPass = speechSamples
             text = try decodeVietnamese()
@@ -155,7 +173,7 @@ final class SpeechFrontEnd {
     }
 
     private func clean(_ samples: [Float]) throws -> [Float] {
-        guard let denoiser, !hot else { return samples }
+        guard let denoiser, !thermal.reduced else { return samples }
         guard let result = SherpaOnnxOnlineSpeechDenoiserRun(denoiser, samples, Int32(samples.count), 16000)
         else { throw StreamFailure.models }
         defer { SherpaOnnxDestroyDenoisedAudio(result) }
@@ -235,15 +253,39 @@ final class VietnameseVoice {
 
     deinit { SherpaOnnxDestroyOfflineTts(tts) }
 
-    func synthesize(_ text: String, speed: Speed) -> [Float]? {
-        // Unknown names can disappear in lexicon-based VITS. Render the whole
-        // phrase with the installed system voice when a syllable is missing.
-        let words = text.lowercased().split { !$0.isLetter }
-        guard words.allSatisfy({ vocabulary.contains(String($0)) }) else { return nil }
+    // A phone without an installed Vietnamese voice can still speak a
+    // foreign name using this same Piper speaker. Spell unfamiliar Latin
+    // words instead of dropping the name or switching speakers.
+    private static let letters = Dictionary(uniqueKeysWithValues: zip(
+        "abcdefghijklmnopqrstuvwxyz",
+        ["a", "bê", "xê", "dê", "e", "ép", "giê", "hát", "i", "giây", "ca", "lờ", "mờ",
+         "nờ", "ô", "pê", "quy", "rờ", "ét", "tê", "u", "vê", "vê kép", "ích", "i dài", "dét"]
+    ))
+
+    private func pronounce(_ text: String) -> String {
+        var result = ""
+        var word = ""
+        for c in text.lowercased().precomposedStringWithCanonicalMapping + " " {
+            if c.isLetter { word.append(c); continue }
+            if !word.isEmpty {
+                let names = word.compactMap { Self.letters[$0] }
+                if !vocabulary.contains(word), names.count == word.count, word.count <= 12 {
+                    result += names.joined(separator: " ")
+                } else {
+                    result += word
+                }
+                word.removeAll(keepingCapacity: true)
+            }
+            result.append(c)
+        }
+        return result.trimmingCharacters(in: .whitespaces)
+    }
+
+    func synthesize(_ text: String, multiplier: Float = 1) -> [Float]? {
         var settings = SherpaOnnxGenerationConfig()
-        settings.speed = speed == .slow ? 0.85 : (speed == .fast ? 1.15 : 1)
+        settings.speed = multiplier
         settings.silence_scale = 0.2
-        guard let audio = SherpaOnnxOfflineTtsGenerateWithConfig(tts, text, &settings, nil, nil)
+        guard let audio = SherpaOnnxOfflineTtsGenerateWithConfig(tts, pronounce(text), &settings, nil, nil)
         else { return nil }
         defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(audio) }
         let value = audio.pointee

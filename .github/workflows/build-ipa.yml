@@ -3,6 +3,10 @@ name: Build unsigned IPA
 on:
   workflow_dispatch:
     inputs:
+      simulator:
+        description: Also run the iPhone simulator tests
+        type: boolean
+        default: false
       runner:
         description: Standard macOS runner
         type: choice
@@ -46,7 +50,7 @@ jobs:
           xcodegen generate
       - name: Verify stream contracts
         run: |
-          xcrun swiftc AirTranslate/TranslationProtocol.swift AirTranslate/ClauseBuffer.swift Checks/main.swift -o "$RUNNER_TEMP/check-stream"
+          xcrun swiftc AirTranslate/TranslationProtocol.swift AirTranslate/ClauseBuffer.swift AirTranslate/SpeechLeveler.swift Checks/main.swift -o "$RUNNER_TEMP/check-stream"
           "$RUNNER_TEMP/check-stream"
       - name: Build unsigned iPhone Release
         run: |
@@ -64,6 +68,7 @@ jobs:
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.kiet.airtranslate
           test "$(plutil -extract MinimumOSVersion raw "$app/Info.plist")" = 18.0
           test -s "$app/OfflineAssets.json"
+          test -s "$app/Metadata.appintents/extract.actionsdata"
           test ! -d "$app/OfflineFixtures"
           test "$(plutil -extract UIBackgroundModes.0 raw "$app/Info.plist")" = audio
           test -n "$(plutil -extract NSMicrophoneUsageDescription raw "$app/Info.plist")"
@@ -80,6 +85,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - name: Start iPhone simulator and verify test fixtures
+        if: github.event_name == 'push' || inputs.simulator
         run: |
           set -euo pipefail
           device=$(xcrun simctl list devices available | awk -F'[()]' '/iPhone .*Shutdown/ && !seen {print $2; seen=1}')
@@ -88,6 +94,7 @@ jobs:
           xcrun simctl boot "$device"
           python3 Checks/prepare.py --fixtures
       - name: Verify offline models, setup and headphone guard on an iPhone simulator
+        if: github.event_name == 'push' || inputs.simulator
         run: |
           set -euo pipefail
           xcrun simctl bootstatus "$device"

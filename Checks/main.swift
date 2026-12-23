@@ -11,7 +11,7 @@ func sessionJSON(_ service: any TranslationService) throws -> NSDictionary {
 
 let options = TranslationOptions()
 check(options.language == .vietnamese && options.engine == .offline && options.captions)
-check(options.service == nil && options.adaptive && options.latency == .balanced && options.cleanup == .normal)
+check(options.service == nil && !options.adaptive && options.latency == .balanced && options.cleanup == .normal)
 check(options.speed == .normal && options.eagerness == .medium)
 for language in Language.allCases {
     let service = TranslationOptions(language: language, engine: .translate).service!
@@ -83,12 +83,58 @@ check(gate.observe("no no", seconds: 0.5, final: true) == ["no no"])
 check(gate.observe("ah ah ah ah ah ah", seconds: 1, final: true).isEmpty)
 check(gate.observe("see you tomorrow", seconds: 5, final: true, continuing: true) == ["see you tomorrow"])
 check(gate.observe("tomorrow at noon", seconds: 1, final: true) == ["at noon"])
-var pace: Float = 1
-for _ in 0..<30 { pace = PlaybackPace.next(current: pace, waiting: 3, buffered: 2, adaptive: true) }
-check(pace == 1.25)
-for _ in 0..<30 { pace = PlaybackPace.next(current: pace, waiting: 0, buffered: 1, adaptive: true) }
-check(pace == 1)
-check(PlaybackPace.next(current: 1, waiting: 4, buffered: 8, adaptive: false) == 1)
+// Reproduce the old five-phrase stop, then simulate sustained overload.
+let clockStart = ContinuousClock.now
+var backlog = LiveClauses()
+for i in 0..<8 {
+    check(!backlog.append(.init(text: "phrase \(i)", time: clockStart), now: clockStart))
+}
+for i in 0..<8 { check(backlog.take(combine: false).text == "phrase \(i)") }
+var oldest = 0
+var gaps = 0
+for i in 0..<1800 {
+    let now = clockStart.advanced(by: .seconds(i))
+    if backlog.append(.init(text: String(i), time: now), now: now) { gaps += 1 }
+    check(backlog.count <= 11)
+    if i % 3 == 2 {
+        let n = Int(backlog.take(combine: false).text)!
+        check(n >= oldest && i - n <= 10)
+        oldest = n + 1
+    }
+}
+check(gaps > 0 && !backlog.isEmpty)
+while !backlog.isEmpty { oldest = Int(backlog.take(combine: false).text)! }
+check(oldest == 1799)
+check(!backlog.append(.init(text: "still running", time: clockStart), now: clockStart))
+check(backlog.take(combine: true).text == "still running")
+
+var pace = CatchUp()
+check(Speed.slow.playbackRate == 0.82 && Speed.normal.playbackRate == 1 && Speed.fast.playbackRate == 1.22)
+check(pace.multiplier(waiting: 8, enabled: false) == 1)
+check(pace.multiplier(waiting: 3, enabled: true) == 1)
+check(pace.multiplier(waiting: 4, enabled: true) == 1.06)
+check(pace.multiplier(waiting: 2, enabled: true) == 1.06)
+check(pace.multiplier(waiting: 1, enabled: true) == 1)
+
+var recovery = ThermalRecovery()
+try recovery.observe(.serious)
+for _ in 0..<11 { try recovery.observe(.fair) }
+check(recovery.reduced)
+try recovery.observe(.nominal)
+check(!recovery.reduced)
+do {
+    try recovery.observe(.critical)
+    fatalError("Critical thermal condition ignored")
+} catch StreamFailure.hot {}
+
+var gain = SpeechLeveler()
+let quiet: [Float] = (0..<512).map { i in 0.002 * Float(sin(Double(i) * 0.13)) }
+let zero = [Float](repeating: 0, count: 512)
+check(gain.process(zero, speechActive: false) == zero)
+for _ in 0..<24 { _ = gain.process(quiet, speechActive: true) }
+check(gain.process(quiet, speechActive: true).max()! > 0.01)
+check(gain.process([1, -1, 0, 1, -1], speechActive: true).allSatisfy { abs($0) <= 0.881 })
+print("Passed backlog recovery, steady speed, thermal recovery and quiet-speech gain checks.")
 var offline = PCM(packetSize: 1024)
 var captured = 0
 for _ in 0..<1800 {

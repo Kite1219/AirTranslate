@@ -20,7 +20,7 @@ final class OfflineModelTests: XCTestCase {
         let vi = try recognize(.english, sample: fixtures.appending(path: "vi.wav"), folder: folder)
         XCTAssertTrue(vi.contains("gạo"), vi)
         let voice = try VietnameseVoice(folder: folder)
-        let audio = try XCTUnwrap(voice.synthesize("Giá của nó là 20 đô la.", speed: .normal))
+        let audio = try XCTUnwrap(voice.synthesize("Giá của nó là 20 đô la."))
         XCTAssertGreaterThan(audio.count, 12000)
         XCTAssertTrue(audio.allSatisfy(\.isFinite))
         XCTAssertTrue(audio.contains { abs($0) > 0.01 })

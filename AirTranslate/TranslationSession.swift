@@ -19,6 +19,7 @@ final class TranslationSession: ObservableObject {
     private var client: OpenAITranslationClient?
     private var capture: Task<Void, Never>?
     private var retry: Task<Void, Never>?
+    private var notice: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
     private var lastPacket = ContinuousClock.now
     private var started: ContinuousClock.Instant?
@@ -62,11 +63,12 @@ final class TranslationSession: ObservableObject {
                 let interpreter = local ? OfflineInterpreter(options: options, audio: self.audio) : nil
                 try await interpreter?.prepare()
                 try Task.checkCancellation()
-                let packets = try self.audio.start(offline: local, adaptive: local && options.adaptive)
+                let packets = try self.audio.start(offline: local, speed: options.speed)
                 UIApplication.shared.isIdleTimerDisabled = true
                 self.watchMicrophone()
                 if let interpreter {
                     interpreter.onFailure = { [weak self] error in self?.fail(error) }
+                    interpreter.onSkipped = { [weak self] in self?.reportGap() }
                     interpreter.onCaption = { [weak self] text in
                         guard let self else { return }
                         self.caption = String((self.caption + (self.caption.isEmpty ? "" : " ") + text).suffix(1600))
@@ -77,16 +79,29 @@ final class TranslationSession: ObservableObject {
                 } else if let credential {
                     self.connect(options, key: credential)
                 }
+                var expected: UInt64 = 0
                 for try await packet in packets {
                     guard !Task.isCancelled else { return }
                     self.lastPacket = .now
-                    if let interpreter { try await interpreter.accept(packet) }
-                    else { self.client?.append(packet) }
+                    if let interpreter {
+                        try await interpreter.accept(packet.data, discontinuity: packet.number != expected)
+                        expected = packet.number &+ 1
+                    } else { self.client?.append(packet.data) }
                 }
                 if !Task.isCancelled { self.fail(.interrupted) }
             } catch {
                 if !Task.isCancelled { self.fail(error as? StreamFailure ?? .microphone) }
             }
+        }
+    }
+
+    private func reportGap() {
+        guard running, notice == nil else { return }
+        message = "Some speech was skipped to stay live."
+        notice = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            self?.message = nil
+            self?.notice = nil
         }
     }
 
@@ -148,6 +163,8 @@ final class TranslationSession: ObservableObject {
     private func stop() {
         capture?.cancel()
         retry?.cancel()
+        notice?.cancel()
+        notice = nil
         watchdog?.cancel()
         capture = nil
         retry = nil
@@ -172,7 +189,6 @@ final class TranslationSession: ObservableObject {
         case .models: message = "Hold the gear for 1.5 seconds to set up or reinstall offline models."
         case .languagePack: message = "Check the English and Vietnamese downloads in Apple Translate."
         case .voice: message = "Download a voice for this language in iPhone Accessibility settings."
-        case .overloaded: message = "Speech is falling behind. Tap Start to rejoin the conversation."
         case .hot: message = "iPhone needs to cool down. Try again later."
         case .headphones: message = "Put on your AirPods to start"
         case .microphone: message = "iPhone microphone unavailable. Check your audio connection."

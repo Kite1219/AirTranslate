@@ -8,11 +8,17 @@ One-tap, one-way interpretation for **iPhone with iOS 18 or later**. Place the p
 
 1. Connect to Wi-Fi. While stopped, **hold the gear for 1.5 seconds**. Choose **Offline** and scroll to **Set up offline**. Keep Settings open while the app downloads and verifies the speech files (156 MB download, 194 MB installed). Accept Apple's separate language download if asked. Wait for both installation checkmarks.
 2. For English speakers, choose **Translate into → Tiếng Việt**. For Vietnamese speakers choose **English**. Offline expects one speaker using the opposite language. **Home screen text** changes only the main screen labels and prompts. Settings follows the phone’s language.
-3. Start with **Balanced**, **Normal** speed and noise suppression, **Adaptive catch-up** on. **Instant** speaks shorter fragments sooner. Longer phrases usually give the translator more context. Captions can be switched off.
-4. In iPhone Accessibility settings, make sure English (US) and Vietnamese voices are installed for English speech and unfamiliar Vietnamese names. Choose enhanced voices if available. If Apple’s translation resources are missing, download English and Vietnamese in Apple Translate and return to Settings.
+3. Start with **Balanced**, **Normal** speed and noise suppression, **Adaptive catch-up** off. Slow plays at 0.82×, Normal at 1.00× and Fast at 1.22×. With catch-up enabled, a queue of four waiting phrases can raise synthesis speed by 6% at the next phrase boundary. **Instant** speaks shorter fragments sooner. Longer phrases usually give the translator more context. Captions can be switched off.
+4. In iPhone Accessibility settings, make sure English (US) and Vietnamese voices are installed. Choose enhanced voices if available. The app picks one installed voice at Start and sticks with it. If no Vietnamese system voice is installed it uses the downloaded Piper voice instead. If Apple’s translation resources are missing, download English and Vietnamese in Apple Translate and return to Settings.
 5. Tap **Done**. Connect AirPods, tap **Start Translating**, allow microphone access and wait for **Translating**. Tap **Stop** when finished. Calls or a lost headphone route stop the session. Reconnect and tap Start again.
 
 Use **Delete speech models** followed by **Set up offline** to repair damaged speech files. Apple manages its shared language packs separately. No recordings or caption history are saved by the app. Ask the speaker for permission before listening.
+
+## Start from the Action button or Control Center
+
+Set up the downloads and microphone permission first. Open Shortcuts, find **AirTranslate → Start Offline Translation** and add that action to a shortcut. Assign it to the [Action button](https://support.apple.com/guide/shortcuts/apdfea15680b/ios) or add the [Shortcut control](https://support.apple.com/guide/shortcuts/apd06a9201d4/ios) to Control Center and choose that shortcut.
+
+This action opens AirTranslate, selects Offline and starts with the saved language and speed. Use it with Settings closed. iOS may require unlocking. Wait for **Translating**, then press the side button to lock. Keep the app running. On iOS 26 or later translation runs independently of the visible screen. Earlier versions use a SwiftUI translation task. Disconnecting headphones or an audio interruption stops the session.
 
 ## Get the unsigned IPA from Windows
 
@@ -27,7 +33,7 @@ git commit -m "Build AirTranslate for iPhone"
 git push -u https://github.com/YOUR-USERNAME/AirTranslate.git main
 ```
 
-A push to `main` uses a standard macOS runner to verify pinned native libraries, generate the Xcode project, check streaming logic and package an unsigned Release. The simulator tests download model fixtures separately. The IPA contains no model weights or credentials. See [research and measurements](ARCHITECTURE_RESEARCH.md) and [component notices](AirTranslate/ThirdPartyNotices.txt). This is a personal build. The [Vietnamese recognizer](https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h) has noncommercial restrictions.
+A push to `main` uses a standard macOS runner to verify pinned native libraries, generate the Xcode project, check streaming logic and package an unsigned Release. Manual builds skip the simulator unless requested. Pushes to main run the simulator tests, downloading model fixtures separately. The IPA contains no model weights or credentials. See [research and measurements](ARCHITECTURE_RESEARCH.md) and [component notices](AirTranslate/ThirdPartyNotices.txt). This is a personal build. The [Vietnamese recognizer](https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h) has noncommercial restrictions.
 
 ## Install on the iPhone
 
@@ -47,4 +53,4 @@ Only select an OpenAI engine if you want to stream audio to OpenAI and [pay API 
 
 After setup, turn on Airplane Mode with Wi-Fi off and Bluetooth on. Confirm **Offline** is visible. Start without headphones to check the warning. Connect AirPods and have someone speak continuously, including names, times and prices. Check that later phrases are heard while the first translations are playing. Repeat with the other language. Try locking the screen and removing an AirPod pair during speech. Confirm the phone stays quiet and the microphone indicator clears on disconnection.
 
-Translation follows the speaker with some delay. Noise, overlapping voices, rapid speech and incomplete clauses can cause mistakes. If queues fill or the phone gets too hot the app stops with a message. Check timing, missed phrases, battery use and heating over a 30-minute conversation on your own phone.
+Translation follows the speaker with some delay. Noise, overlapping voices, rapid speech and incomplete clauses can cause mistakes. If speech outruns playback, the app combines short phrases and may skip the oldest waiting speech with an on-screen notice. Recording continues. At serious heat levels the phone temporarily reduces processing. Critical temperatures pause use until the phone cools and you tap Start again. Check timing, missed phrases, battery use and heating over a 30-minute conversation on your own phone.

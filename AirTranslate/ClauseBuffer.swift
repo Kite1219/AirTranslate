@@ -66,13 +66,75 @@ struct ClauseBuffer {
     }
 }
 
-enum PlaybackPace {
-    static func next(current: Float, waiting: Int, buffered: Double, adaptive: Bool) -> Float {
-        let target: Float
-        if !adaptive { target = 1 }
-        else if waiting > 2 || buffered > 4.5 { target = 1.25 }
-        else if waiting >= 1 || buffered > 2.5 { target = 1.12 }
-        else { target = 1 }
-        return current + min(0.025, max(-0.025, target - current))
+extension Speed {
+    // Set once on the playback graph. Both synthesizers use the same clock.
+    var playbackRate: Float {
+        switch self {
+        case .slow: return 0.82
+        case .normal: return 1
+        case .fast: return 1.22
+        }
+    }
+}
+
+/// Capture and captions must stay alive even when a slow voice cannot keep up.
+/// Keep complete clauses in order. Never interrupt a phrase that's playing.
+struct LiveClauses {
+    struct Entry {
+        var text: String
+        let time: ContinuousClock.Instant
+    }
+    private var items: [Entry] = []
+    var count: Int { items.count }
+    var isEmpty: Bool { items.isEmpty }
+
+    /// On sustained overload favor live speech over indefinitely delayed speech.
+    /// The caller displays a notice whenever an older clause is retired.
+    mutating func append(_ entry: Entry, now: ContinuousClock.Instant = .now) -> Bool {
+        items.append(entry)
+        var skipped = false
+        while items.count > 1 && (items.count > 12 ||
+             items[0].time.duration(to: now) > .seconds(10) ||
+             items.reduce(0, { $0 + $1.text.utf8.count }) > 2048) {
+            items.removeFirst()
+            skipped = true
+        }
+        return skipped
+    }
+
+    mutating func take(combine: Bool) -> Entry {
+        var first = items.removeFirst()
+        if combine, let next = items.first, first.text.count + next.text.count < 90 {
+            first.text += " " + items.removeFirst().text
+        }
+        return first
+    }
+}
+
+/// Hysteresis prevents oscillation. Only consider actual *waiting* phrases at
+/// the onset of the next utterance. Never modulate the current phrase.
+struct CatchUp {
+    private var active = false
+    mutating func multiplier(waiting: Int, enabled: Bool) -> Float {
+        if !enabled || waiting <= 1 { active = false }
+        else if waiting >= 4 { active = true }
+        return active ? 1.06 : 1
+    }
+}
+
+struct ThermalRecovery {
+    private(set) var reduced = false
+    private var coolTicks = 0
+    mutating func observe(_ state: ProcessInfo.ThermalState) throws {
+        switch state {
+        case .critical: throw StreamFailure.hot
+        case .serious:
+            coolTicks = 0
+            reduced = true
+        default:
+            guard reduced else { return }
+            coolTicks += 1
+            if coolTicks >= 12 { reduced = false }
+        }
     }
 }

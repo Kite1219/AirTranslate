@@ -71,5 +71,10 @@
 "Strong" = "Strong";
 "Hold the gear for 1.5 seconds to set up or reinstall offline models." = "Hold the gear for 1.5 seconds to set up or reinstall offline models.";
 "Download a voice for this language in iPhone Accessibility settings." = "Download a voice for this language in iPhone Accessibility settings.";
-"Speech is falling behind. Tap Start to rejoin the conversation." = "Speech is falling behind. Tap Start to rejoin the conversation.";
 "iPhone needs to cool down. Try again later." = "iPhone needs to cool down. Try again later.";
+"Slow · 0.82×" = "Slow · 0.82×";
+"Normal · 1.00×" = "Normal · 1.00×";
+"Fast · 1.22×" = "Fast · 1.22×";
+"Speed controls the voice you hear. Turn off catch-up for a steady pace. When on, it can speed up the next phrase by 6% if speech backs up." = "Speed controls the voice you hear. Turn off catch-up for a steady pace. When on, it can speed up the next phrase by 6% if speech backs up.";
+"Some speech was skipped to stay live." = "Some speech was skipped to stay live.";
+"Start Offline Translation" = "Start Offline Translation";

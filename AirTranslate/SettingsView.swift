@@ -42,8 +42,14 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.inline)
                     .disabled(setup.installing)
-                    if preferences.engine != .translate {
-                        Picker("Speed", selection: preferences.engine == .offline ? preferences.$offlineSpeed : preferences.$speed) {
+                    if preferences.engine == .offline {
+                        Picker("Speed", selection: preferences.$offlineSpeed) {
+                            Text("Slow · 0.82×").tag(Speed.slow)
+                            Text("Normal · 1.00×").tag(Speed.normal)
+                            Text("Fast · 1.22×").tag(Speed.fast)
+                        }
+                    } else if preferences.engine == .live {
+                        Picker("Speed", selection: preferences.$speed) {
                             Text("Slow").tag(Speed.slow)
                             Text("Normal").tag(Speed.normal)
                             Text("Fast").tag(Speed.fast)
@@ -70,6 +76,10 @@ struct SettingsView: View {
                     OfflineSetup(setup: setup)
                     Section {
                         Toggle("Adaptive catch-up", isOn: preferences.$adaptive)
+                    } footer: {
+                        Text("Speed controls the voice you hear. Turn off catch-up for a steady pace. When on, it can speed up the next phrase by 6% if speech backs up.")
+                    }
+                    Section {
                         Picker("Latency", selection: preferences.$latency) {
                             Text("Instant").tag(Latency.instant)
                             Text("Balanced").tag(Latency.balanced)

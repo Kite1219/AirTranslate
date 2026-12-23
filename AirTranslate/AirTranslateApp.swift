@@ -20,7 +20,7 @@ struct Preferences: DynamicProperty {
     @AppStorage("offlineSpeed") var offlineSpeed: Speed = .normal
     @AppStorage("latency") var latency: Latency = .balanced
     @AppStorage("cleanup") var cleanup: Cleanup = .normal
-    @AppStorage("adaptive") var adaptive = true
+    @AppStorage("adaptive") var adaptive = false
     @AppStorage("speed") var speed: Speed = .normal
     @AppStorage("eagerness") var eagerness: Eagerness = .medium
     @AppStorage("captions") var captions = true
