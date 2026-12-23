@@ -291,15 +291,14 @@ final class SpeechFrontEnd {
 
 final class VietnameseVoice {
     private let tts: OpaquePointer
-    private let vocabulary: Set<String>
+    let vocabulary: Set<String>
 
     private let speakerID: Int32
 
     init(folder: URL = ModelPack.folder, speaker: VietnameseSpeaker = .compact) throws {
         speakerID = speaker.id ?? 0
         if speaker.id != nil { try ExtraAsset.voices.verify() }
-        let dictionary = try String(contentsOf: folder.appending(path: "lexicon-vi.txt"), encoding: .utf8)
-        vocabulary = Set(dictionary.split(separator: "\n").map { String($0.prefix { $0 != " " }) })
+        vocabulary = try Self.words(in: folder)
         let paths = Paths(folder)
         defer { withExtendedLifetime(paths) {} }
         var config = SherpaOnnxOfflineTtsConfig()
@@ -321,9 +320,12 @@ final class VietnameseVoice {
 
     deinit { SherpaOnnxDestroyOfflineTts(tts) }
 
-    // A phone without an installed Vietnamese voice can still speak a
-    // foreign name using this same Piper speaker. Spell unfamiliar Latin
-    // words instead of dropping the name or switching speakers.
+    static func words(in folder: URL = ModelPack.folder) throws -> Set<String> {
+        let dictionary = try String(contentsOf: folder.appending(path: "lexicon-vi.txt"), encoding: .utf8)
+        return Set(dictionary.split(separator: "\n").map { String($0.prefix { $0 != " " }) })
+    }
+
+    // Vietnamese-only fragments can still contain local abbreviations.
     private static let letters = Dictionary(uniqueKeysWithValues: zip(
         "abcdefghijklmnopqrstuvwxyz",
         ["a", "bê", "xê", "dê", "e", "ép", "giê", "hát", "i", "giây", "ca", "lờ", "mờ",

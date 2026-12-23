@@ -19,6 +19,9 @@ targets:
       - path: AirTranslate
         excludes:
           - Info.plist
+      - path: build/NameVoice
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kiet.airtranslate
@@ -30,8 +33,8 @@ targets:
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
         SWIFT_VERSION: "5.0"
         SWIFT_OBJC_BRIDGING_HEADER: AirTranslate/PackBridge.h
-        MARKETING_VERSION: "1.4"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "1.5"
+        CURRENT_PROJECT_VERSION: "6"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     scheme:
       testTargets: [OfflineModelTests, ParentFlowTests]

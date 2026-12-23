@@ -40,8 +40,20 @@ private actor Decoder {
 
 private actor Narrator {
     private var voice: VietnameseVoice?
+    private var names: NameVoice?
 
-    func prepare(_ speaker: VietnameseSpeaker) throws { voice = try VietnameseVoice(speaker: speaker) }
+    func prepare(_ speaker: VietnameseSpeaker, system: Bool) throws -> Set<String> {
+        if system { return try VietnameseVoice.words() }
+        let prepared = try VietnameseVoice(speaker: speaker)
+        voice = prepared
+        return prepared.vocabulary
+    }
+
+    func english(_ text: String, speaker: VietnameseSpeaker, multiplier: Float,
+                 systemAvailable: Bool) -> [Float]? {
+        if names == nil { names = try? NameVoice() }
+        return names?.audio(text, speaker: speaker, multiplier: multiplier, useSystemForUnknown: systemAvailable)
+    }
 
     func synthesize(_ text: String, multiplier: Float) -> [Float]? {
         voice?.synthesize(text, multiplier: multiplier)
@@ -63,6 +75,8 @@ final class OfflineInterpreter: Identifiable {
     private var speaking: Task<Void, Never>?
     private var translating: Task<Void, Never>?
     private var installedVoice: AVSpeechSynthesisVoice?
+    private var vocabulary = Set<String>()
+    private var englishVoice: AVSpeechSynthesisVoice?
     private var pending = LiveClauses()
     private var translated = LiveClauses()
     private var catchUp = CatchUp()
@@ -104,8 +118,8 @@ final class OfflineInterpreter: Identifiable {
         try Task.checkCancellation()
         try await decoder.prepare(options, source: source)
         try Task.checkCancellation()
-        // Pin one voice for the entire session. Previously even a single
-        // unfamiliar name could switch between Piper and Apple and back.
+        // Keep a fixed Vietnamese speaker. Names have their own short audio
+        // spans and never change the speaker for the surrounding sentence.
         let locale = options.language == .english ? "en-US" : "vi-VN"
         let speaker = options.english.voice
         if options.language == .english || speaker == .automatic {
@@ -113,9 +127,19 @@ final class OfflineInterpreter: Identifiable {
                 .filter { $0.language == locale && !$0.voiceTraits.contains(.isPersonalVoice) }
                 .max { $0.quality.rawValue < $1.quality.rawValue }
         }
-        if installedVoice == nil {
-            guard options.language == .vietnamese else { throw StreamFailure.voice }
-            try await narrator.prepare(speaker)
+        if options.language == .vietnamese {
+            vocabulary = try await narrator.prepare(speaker, system: installedVoice != nil)
+            let male = speaker == .quangHuy || installedVoice?.gender == .male
+            let voices = AVSpeechSynthesisVoice.speechVoices().filter {
+                $0.language == "en-US" && !$0.voiceTraits.contains(.isPersonalVoice)
+            }
+            englishVoice = voices.max { lhs, rhs in
+                let left = (lhs.gender == .male) == male
+                let right = (rhs.gender == .male) == male
+                return left == right ? lhs.quality.rawValue < rhs.quality.rawValue : !left
+            }
+        } else if installedVoice == nil {
+            throw StreamFailure.voice
         }
     }
 
@@ -194,8 +218,9 @@ final class OfflineInterpreter: Identifiable {
                     let preferred = (accurate || room) ? (quality ?? translator) : translator
                     let window = context.request(source: source, following: entry.following,
                         time: entry.time, useContext: vietnamese && room && options.latency != .instant)
-                    var candidate: String?
-                    if let window, let result = try? await preferred.translate(window) {
+                    let names = vietnamese ? SpokenNames(source: source) : nil
+                    var candidate = names?.literal
+                    if candidate == nil, let window, let result = try? await preferred.translate(window) {
                         candidate = context.extract(result.targetText, for: source)
                     }
                     guard !stopped, !Task.isCancelled else { return }
@@ -208,19 +233,30 @@ final class OfflineInterpreter: Identifiable {
                         }
                     }
                     guard !stopped, !Task.isCancelled else { return }
+                    if room, let retry = names?.retryIfMissing(in: candidate ?? ""),
+                       let result = try? await preferred.translate(retry.input),
+                       let repaired = retry.restore(result.targetText) {
+                        candidate = repaired
+                    }
+                    guard !stopped, !Task.isCancelled else { return }
                     if began.duration(to: .now) > .milliseconds(accurate ? 1600 : 850) {
                         slowUntil = ContinuousClock.now.advanced(by: .seconds(accurate ? 4 : 12))
                     }
                     let raw = (candidate ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                    let text = vietnamese ? InterpreterContext.address(raw, source: source, listener: options.english.listener) : raw
+                    let caption = names?.caption(raw) ?? raw
+                    let text = vietnamese ? InterpreterContext.address(caption, source: source, listener: options.english.listener) : raw
                     guard !text.isEmpty else { continue }
                     if source.contains(where: \.isLetter),
-                       source.lowercased().filter(\.isLetter) == text.lowercased().filter(\.isLetter) {
+                       source.lowercased().filter(\.isLetter) == text.lowercased().filter(\.isLetter),
+                       names?.acceptUnchanged(vietnamese: vocabulary) != true {
                         continue
                     }
                     if options.captions { onCaption?(text) }
                     let speech = vietnamese ? InterpreterContext.spoken(text) : text
-                    if translated.append(.init(text: speech, time: entry.time, epoch: entry.epoch)) { onSkipped?() }
+                    let parts = names?.parts(for: speech, vietnamese: vocabulary) ?? []
+                    if translated.append(.init(text: speech, time: entry.time, epoch: entry.epoch, parts: parts)) {
+                        onSkipped?()
+                    }
                     output.continuation.yield()
                 }
             }
@@ -235,9 +271,14 @@ final class OfflineInterpreter: Identifiable {
             for await _ in output.stream {
                 while !translated.isEmpty && !stopped {
                     let rate = catchUp.multiplier(waiting: translated.count - 1, enabled: options.adaptive)
-                    let text = translated.take(combine: translated.count >= 3).text
+                    let item = translated.take(combine: translated.count >= 3)
+                    let text = item.text
                     generationStarted = .now
-                    if let installedVoice {
+                    if !item.parts.isEmpty, let samples = await mixedSpeech(item.parts, multiplier: rate) {
+                        try await schedule(samples)
+                    } else if stopped || Task.isCancelled {
+                        return
+                    } else if let installedVoice {
                         try await speakWithInstalledVoice(text, voice: installedVoice, multiplier: rate)
                     } else {
                         for phrase in InterpreterContext.breathGroups(text) {
@@ -255,15 +296,58 @@ final class OfflineInterpreter: Identifiable {
         }
     }
 
-    private func speakWithInstalledVoice(_ text: String, voice: AVSpeechSynthesisVoice,
-                                         multiplier: Float) async throws {
+    /// Prepare the whole short mixed clause before scheduling it. Loading
+    /// the English voice halfway through a phrase would cause an audible gap.
+    private func mixedSpeech(_ parts: [SpeechPart], multiplier: Float) async -> [Float]? {
+        var joined = VoiceJoin()
+        for part in parts {
+            guard !stopped, !Task.isCancelled else { return nil }
+            let samples: [Float]?
+            if part.english {
+                let speaker: VietnameseSpeaker = installedVoice?.gender == .male ? .quangHuy : options.english.voice
+                if let rendered = await narrator.english(part.text, speaker: speaker, multiplier: multiplier,
+                                                        systemAvailable: englishVoice != nil) {
+                    samples = rendered
+                } else if let englishVoice, !stopped {
+                    samples = await renderPart(part.text, voice: englishVoice, multiplier: multiplier)
+                } else { return nil }
+            } else if let installedVoice {
+                samples = await renderPart(part.text, voice: installedVoice, multiplier: multiplier)
+            } else {
+                samples = await narrator.synthesize(part.text, multiplier: multiplier)
+            }
+            guard let samples, joined.append(samples, part: part) else { return nil }
+        }
+        return joined.samples
+    }
+
+    private func renderPart(_ text: String, voice: AVSpeechSynthesisVoice, multiplier: Float) async -> [Float]? {
+        let renderer = render(text, voice: voice, multiplier: multiplier)
+        var result = [Float]()
+        do {
+            for try await block in renderer.pipe.stream {
+                guard !stopped, !Task.isCancelled, result.count + block.count <= PCM.rate * 30 else { return nil }
+                result.append(contentsOf: block)
+            }
+        } catch { return nil }
+        return result
+    }
+
+    private func render(_ text: String, voice: AVSpeechSynthesisVoice,
+                        multiplier: Float) -> VoiceRenderer {
         let request = AVSpeechUtterance(string: text)
         request.voice = voice
         request.rate = AVSpeechUtteranceDefaultSpeechRate * multiplier
-        // Render a single bounded utterance into the private graph. iOS can
-        // deliver hundreds of tiny callbacks faster than the player consumes them.
         let renderer = VoiceRenderer()
         systemVoice.write(request) { buffer in renderer.receive(buffer) }
+        return renderer
+    }
+
+    private func speakWithInstalledVoice(_ text: String, voice: AVSpeechSynthesisVoice,
+                                         multiplier: Float) async throws {
+        // Render a single bounded utterance into the private graph. iOS can
+        // deliver hundreds of tiny callbacks faster than the player consumes them.
+        let renderer = render(text, voice: voice, multiplier: multiplier)
         var hasAudio = false
         for try await block in renderer.pipe.stream {
             try await schedule(block)

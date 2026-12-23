@@ -1,4 +1,4 @@
-"""Pin native iOS binaries. Speech model downloads here are test-only."""
+"""Pin native iOS binaries, the bundled name voice and optional test fixtures."""
 import argparse
 import hashlib
 import json
@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tarfile
 import zipfile
+import english_voice
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
@@ -60,6 +61,7 @@ if __name__ == "__main__":
         fixtures()
     else:
         VENDOR.mkdir(parents=True, exist_ok=True)
+        english_voice.prepare(VENDOR / "names", BUILD / "NameVoice", fetch)
         for url, digest in LIBRARIES:
             dest = VENDOR / Path(url).name
             fetch(url, dest, digest)

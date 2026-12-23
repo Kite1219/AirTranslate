@@ -122,6 +122,7 @@ struct LiveClauses {
         let time: ContinuousClock.Instant
         var following = ""
         var epoch = 0
+        var parts: [SpeechPart] = []
     }
     private var items: [Entry] = []
     var count: Int { items.count }
@@ -143,7 +144,8 @@ struct LiveClauses {
 
     mutating func take(combine: Bool) -> Entry {
         var first = items.removeFirst()
-        if combine, let next = items.first, first.epoch == next.epoch, first.text.count + next.text.count < 90 {
+        if combine, let next = items.first, first.epoch == next.epoch,
+           first.parts.isEmpty, next.parts.isEmpty, first.text.count + next.text.count < 90 {
             first.following = next.following
             first.text += " " + items.removeFirst().text
         }

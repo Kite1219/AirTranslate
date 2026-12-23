@@ -9,14 +9,18 @@ One-tap, one-way interpretation for **iPhone with iOS 18 or later**. Set the pho
 1. Connect to Wi-Fi. While stopped, **hold the gear for 1.5 seconds**. Choose **Offline** and **Translate into → Tiếng Việt** for English speech. Choose English for Vietnamese speech.
 2. Tap **Set up offline**. Keep Settings open while the app verifies its speech files (about 620 MB total download for English input). Accept Apple’s separate language download if asked. Wait for the installation checkmarks.
 3. Use the defaults for English input. Accuracy first gives the translator more time to consider the whole sentence. Speed sets playback to 0.82×, 1.00× or 1.22×. Keep catch-up off for a steady voice. Home screen text changes only the main screen labels.
-4. In iPhone Accessibility settings, make sure English (US) and Vietnamese voices are installed. Choose enhanced voices if available. The app picks one installed voice at Start and sticks with it. If no Vietnamese system voice is installed it uses the downloaded Piper voice instead. If Apple’s translation resources are missing, download English and Vietnamese in Apple Translate and return to Settings.
+4. In iPhone Accessibility settings, make sure English (US) and Vietnamese voices are installed. Choose enhanced voices if available. The app selects an installed voice at Start for the translated language. If no Vietnamese system voice is installed it uses the downloaded Piper voice instead. If Apple’s translation resources are missing, download English and Vietnamese in Apple Translate and return to Settings.
 5. Tap **Done**. Connect AirPods, tap **Start Translating**, allow microphone access and wait for **Translating**. Tap **Stop** when finished. Calls or a lost headphone route stop the session. Reconnect and tap Start again.
 
 ## Upgrading from 1.3
 
 Sign the trial with the same Apple account and app ID. Keep the existing installation. On Wi-Fi, hold the gear for 1.5 seconds, choose **Offline → Tiếng Việt** and tap **Download high-accuracy English** (464 MB download, 662 MB installed). If the standard pack is missing, **Set up offline** installs both. Wait for **High-accuracy English installed**, then tap **Done**. To repair a corrupt pack, remove it under **Manage downloads**, then download it again.
 
-## Listening in 1.4
+## Offline names in 1.5
+
+Keep the same Vietnamese voice and shortcut. There is no extra setup for English pronunciation. The IPA now includes one English voice model and a pronunciation dictionary. When a name like Jennifer or Starbucks is retained in Vietnamese, the app can use a similar English voice just for that name. You may hear the change. UPS stays written as UPS while the voice reads its letters. Unusual names can still be mistranslated, mispronounced or spelled out.
+
+## Listening
 
 English recognition starts in **Automatic** with **Accuracy first** pacing. After setup, this uses NVIDIA Nemotron. Without the new download, Automatic selects installed Apple English when available on iOS 26+, otherwise Standard. Accuracy first uses Apple’s high-fidelity translation when available. Leave the phone on the table away from vibrating tools and fans. People can take turns speaking without needing to reset the session.
 
@@ -45,7 +49,7 @@ git commit -m "Build AirTranslate for iPhone"
 git push -u https://github.com/YOUR-USERNAME/AirTranslate.git main
 ```
 
-A push to `main` uses a standard macOS runner to verify pinned native libraries, generate the Xcode project, check streaming logic and package an unsigned Release. Manual builds skip the simulator unless requested. Pushes to main run the simulator tests, downloading model fixtures separately. The IPA contains no model weights or credentials. See [research and measurements](ARCHITECTURE_RESEARCH.md) and [component notices](AirTranslate/ThirdPartyNotices.txt). This is a personal build. The [Vietnamese recognizer](https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h) has noncommercial restrictions.
+A push to `main` uses a standard macOS runner to verify pinned native libraries, generate the Xcode project, check streaming logic and package an unsigned Release. Manual builds skip the simulator unless requested. Pushes to main run the simulator tests, downloading model fixtures separately. The IPA includes the English pronunciation model and no credentials. See [research and measurements](ARCHITECTURE_RESEARCH.md) and [component notices](AirTranslate/ThirdPartyNotices.txt). This is a personal build. The [Vietnamese recognizer](https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h) has noncommercial restrictions.
 
 ## Install on the iPhone
 

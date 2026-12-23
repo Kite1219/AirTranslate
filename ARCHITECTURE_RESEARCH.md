@@ -2,6 +2,14 @@
 
 Research and local model trials, December 2026. The priority is listening to one English speaker through an iPhone and hearing Vietnamese in headphones. We need overlapping capture, recognition, translation and playback. A translation may trail the speaker because later words can change the meaning of earlier ones.
 
+## English names in Vietnamese speech, trial 1.5
+
+The [regional voice model](https://huggingface.co/CakeByVPBank/piper-pgl-v4-vi_VN-version39_epoch39) is trained for Vietnamese. Injecting English phonemes gave poor name recognition locally. A multilingual replacement such as [VieNeu-TTS](https://github.com/vttrungeco/vieneu-tts) would change the selected voice for entire sentences. Instead the app uses [Piper LibriTTS-R](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/libritts_r/medium/MODEL_CARD) through the existing [sherpa-onnx runtime](https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/vits.html) for short English spans. Build-time conversion of [CMUdict](https://github.com/cmusphinx/cmudict) and custom pronunciations supplies 117,509 entries. The bundled files add about 82 MB unpacked. The English model loads on first use, which can delay that clause.
+
+Only words seen in the English input qualify. Recognized brands can pass through alone. If one disappears and the queue has room, one extra translation can protect it using markers. Reject missing or duplicated markers, changed digits and unchanged input. Names outside this set depend on the recognizer and translator retaining them. Capitalization and the Vietnamese vocabulary help disambiguate words but do not prove that a word is a name.
+
+We compared 904 English samples by pitch and speaker similarity to six Vietnamese options on Windows. The selected pairs are approximate. A local English recognizer recovered Jennifer, iPhone, Amazon and UPS across the six phrase tests. Venmo and PayPal varied. These synthetic examples measure intelligibility only indirectly. They do not measure iPhone latency, recognition in a noisy room or Apple translation quality. Mixed clauses use bounded 24 kHz audio with trimmed edges, short fades and English volume adjustment before scheduling. All-Vietnamese speech bypasses joining.
+
 ## Chosen pipeline
 
 |Stage|Implementation and source|Size and scheduling|
