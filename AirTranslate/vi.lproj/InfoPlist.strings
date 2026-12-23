@@ -1,1 +1,1 @@
-"NSMicrophoneUsageDescription" = "AirTranslate gửi lời nói thu từ micrô iPhone đến OpenAI để dịch trực tiếp vào tai nghe của bạn.";
+"NSMicrophoneUsageDescription" = "AirTranslate dùng micrô iPhone để dịch lời nói xung quanh. Chế độ ngoại tuyến xử lý âm thanh trên iPhone. Chế độ trực tuyến gửi âm thanh đến OpenAI.";

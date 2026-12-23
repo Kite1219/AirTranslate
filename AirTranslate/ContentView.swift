@@ -46,6 +46,9 @@ struct ContentView: View {
         }
         .environment(\.locale, Locale(identifier: preferences.homeLanguage.rawValue))
         .background(Color(uiColor: .systemGroupedBackground))
+        .background {
+            if let run = session.offline { OfflineHost(run: run).id(run.id) }
+        }
         .onChange(of: scene, initial: true) { _, phase in
             if phase == .active { session.refreshRoute() }
         }
@@ -114,6 +117,11 @@ struct ContentView: View {
 
     private var connectionState: some View {
         HStack(spacing: 7) {
+            if preferences.engine == .offline {
+                Text("Offline")
+            } else {
+                Image(systemName: "cloud").accessibilityLabel("OpenAI")
+            }
             if session.phase == .connecting {
                 ProgressView().controlSize(.small)
             } else {

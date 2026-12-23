@@ -7,22 +7,29 @@ enum Language: String, CaseIterable {
 }
 
 enum Engine: String, CaseIterable {
+    case offline
     case translate = "gpt-realtime-translate"
     case live = "gpt-live-1.2"
 }
 
 enum Speed: String, CaseIterable { case slow, normal, fast }
 enum Eagerness: String, CaseIterable { case low, medium, high }
+enum Latency: String { case instant, balanced }
+enum Cleanup: String { case off, normal, strong }
 
 struct TranslationOptions {
     var language: Language = .vietnamese
-    var engine: Engine = .translate
+    var engine: Engine = .offline
     var speed: Speed = .normal
     var eagerness: Eagerness = .medium
     var captions = true
+    var latency: Latency = .balanced
+    var cleanup: Cleanup = .normal
+    var adaptive = true
 
-    var service: any TranslationService {
+    var service: (any TranslationService)? {
         switch engine {
+        case .offline: return nil
         case .translate: return RealtimeTranslation(language: language)
         case .live: return LiveInterpreter(options: self)
         }
@@ -74,6 +81,7 @@ struct LiveInterpreter: TranslationService {
 }
 
 enum StreamFailure: Error, Equatable {
+    case models, languagePack, voice, overloaded, hot
     case network, credentials, access, quota, invalidEvent, rejected, microphone, headphones, interrupted
 
     static func classify(code: String?, type: String?) -> Self {
@@ -112,17 +120,20 @@ enum StreamEvent: Equatable {
     }
 }
 
-// 100 ms packets preserve silence and sample order across arbitrary tap boundaries.
+// Packets preserve silence and sample order across arbitrary tap boundaries.
 struct PCM {
     static let rate = 24_000
     static let packetBytes = rate / 10 * MemoryLayout<Int16>.size
     private var pending = Data()
+    private let packetSize: Int
+
+    init(packetSize: Int = PCM.packetBytes) { self.packetSize = packetSize }
 
     mutating func append(_ bytes: Data, emit: (Data) -> Void) {
         pending.append(bytes)
-        while pending.count >= Self.packetBytes {
-            emit(Data(pending.prefix(Self.packetBytes)))
-            pending.removeFirst(Self.packetBytes)
+        while pending.count >= packetSize {
+            emit(Data(pending.prefix(packetSize)))
+            pending.removeFirst(packetSize)
         }
     }
 }

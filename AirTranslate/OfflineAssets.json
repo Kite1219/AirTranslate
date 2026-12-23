@@ -1,0 +1,135 @@
+[
+  {
+    "path": "asr-models/silero_vad.onnx",
+    "bytes": 643854,
+    "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+    "files": [
+      {
+        "name": "silero.onnx",
+        "member": "",
+        "bytes": 643854,
+        "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+      }
+    ]
+  },
+  {
+    "path": "speech-enhancement-models/gtcrn_simple.onnx",
+    "bytes": 535638,
+    "sha256": "e77603ac0c23dac3227dd2d7135b3a585cbee2679048aecfa886657d3ae1b534",
+    "files": [
+      {
+        "name": "gtcrn.onnx",
+        "member": "",
+        "bytes": 535638,
+        "sha256": "e77603ac0c23dac3227dd2d7135b3a585cbee2679048aecfa886657d3ae1b534"
+      }
+    ]
+  },
+  {
+    "path": "asr-models/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-480ms-int8.tar.bz2",
+    "bytes": 105913204,
+    "sha256": "da93061cbf7b708b6b65976f70b29f519be29df750d8cdcabf98c65645930f13",
+    "files": [
+      {
+        "name": "en-encoder.onnx",
+        "member": "encoder.int8.onnx",
+        "bytes": 131507603,
+        "sha256": "100c5616929a131b5b3c8c8ab0d83aaba2cdcae163acd8d190b4e5ffa5f7d051"
+      },
+      {
+        "name": "en-decoder.onnx",
+        "member": "decoder.int8.onnx",
+        "bytes": 3955864,
+        "sha256": "4f04431988472f8c7b815f942aa6901976929c9e22353029681fcdb262da0164"
+      },
+      {
+        "name": "en-joiner.onnx",
+        "member": "joiner.int8.onnx",
+        "bytes": 1408182,
+        "sha256": "d2d8e7290a6a8245a83ed211aa0dd8cdf8effb8a7c64fe392399561111b52f30"
+      },
+      {
+        "name": "en-tokens.txt",
+        "member": "tokens.txt",
+        "bytes": 11896,
+        "sha256": "618dc110fc2213886b52e063ff42329bbdf37a266ca7705184090fa5f39f3131"
+      }
+    ]
+  },
+  {
+    "path": "asr-models/sherpa-onnx-zipformer-vi-30M-int8-2026-02-09.tar.bz2",
+    "bytes": 26442384,
+    "sha256": "da8b637947091829d7ee9eda23da2a4ec7caa399233a3f4e34eb719fb2ea6b9b",
+    "files": [
+      {
+        "name": "vi-encoder.onnx",
+        "member": "encoder.int8.onnx",
+        "bytes": 27699063,
+        "sha256": "8ef5286dd427eb108055c2ddc1982aa31e544706072d5ea228729292dacade68"
+      },
+      {
+        "name": "vi-decoder.onnx",
+        "member": "decoder.onnx",
+        "bytes": 5165084,
+        "sha256": "cf2aa385b82c9d5d40cd29c3188af52d0249b3b78f0d4b7eb84ad502d50c7e7f"
+      },
+      {
+        "name": "vi-joiner.onnx",
+        "member": "joiner.int8.onnx",
+        "bytes": 1033417,
+        "sha256": "7311d2e17b810ecea515d79c71cc4668af8759256a06fa01d27047772320c821"
+      },
+      {
+        "name": "vi-tokens.txt",
+        "member": "tokens.txt",
+        "bytes": 23238,
+        "sha256": "ca8171f8bbd516c050b627582f2125c8f5f1f6ed967ab41b0fa9aae2cf61b492"
+      }
+    ]
+  },
+  {
+    "path": "tts-models/vits-piper-vi_VN-vais1000-medium-int8.tar.bz2",
+    "bytes": 21574925,
+    "sha256": "60e8b82a27cfb9bfa527f5789f0879d02ec73a7397659973b937c823c326d5dd",
+    "files": [
+      {
+        "name": "voice.onnx",
+        "member": "vi_VN-vais1000-medium.onnx",
+        "bytes": 18579717,
+        "sha256": "93629ce587c330f3da1f62c691175f2fbe3f1aa4d84f9a05239cb2fd97b9da95"
+      },
+      {
+        "name": "voice-tokens.txt",
+        "member": "tokens.txt",
+        "bytes": 921,
+        "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"
+      }
+    ]
+  },
+  {
+    "path": "tts-models/lexicon-vi.txt",
+    "bytes": 403469,
+    "sha256": "c9ba2697952d3bc68d3edb4faa83e6ba93d1d7ec799ee18db1c7b89d4163cddb",
+    "files": [
+      {
+        "name": "lexicon-vi.txt",
+        "member": "",
+        "bytes": 403469,
+        "sha256": "c9ba2697952d3bc68d3edb4faa83e6ba93d1d7ec799ee18db1c7b89d4163cddb"
+      }
+    ]
+  },
+  {
+    "path": "tts-models/vietnamese-tn.tar.bz2",
+    "bytes": 67428,
+    "sha256": "64c95ca7fe1f1f2800bc0c03aac0c70e268f53f314ea00bc9bf6e74cf8361737",
+    "files": [
+      {
+        "name": "vietnamese_tn.fst",
+        "member": "vietnamese_tn.fst",
+        "bytes": 2974278,
+        "sha256": "14a7a5d044a929004d59e3460d8d044159bf5c144f0a722490397019c1b77b1d"
+      }
+    ]
+  }
+]

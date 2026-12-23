@@ -11,6 +11,7 @@ final class TranslationSession: ObservableObject {
     @Published private(set) var connected = false
     @Published private(set) var message: LocalizedStringKey?
     @Published private(set) var caption = ""
+    @Published private(set) var offline: OfflineInterpreter?
 
     var running: Bool { phase == .connecting || phase == .translating }
 
@@ -37,9 +38,13 @@ final class TranslationSession: ObservableObject {
         message = nil
         refreshRoute()
         guard connected else { fail(.headphones); return }
-        guard let key = try? KeychainHelper.read(), !key.isEmpty else {
-            fail(.credentials)
-            return
+        let local = options.engine == .offline
+        var credential: String?
+        if local {
+            guard ModelPack.installed else { fail(.models); return }
+        } else {
+            guard let key = try? KeychainHelper.read(), !key.isEmpty else { fail(.credentials); return }
+            credential = key
         }
 
         phase = .connecting
@@ -54,14 +59,29 @@ final class TranslationSession: ObservableObject {
                 return
             }
             do {
-                let packets = try self.audio.start()
+                let interpreter = local ? OfflineInterpreter(options: options, audio: self.audio) : nil
+                try await interpreter?.prepare()
+                try Task.checkCancellation()
+                let packets = try self.audio.start(offline: local, adaptive: local && options.adaptive)
                 UIApplication.shared.isIdleTimerDisabled = true
                 self.watchMicrophone()
-                self.connect(options, key: key)
+                if let interpreter {
+                    interpreter.onFailure = { [weak self] error in self?.fail(error) }
+                    interpreter.onCaption = { [weak self] text in
+                        guard let self else { return }
+                        self.caption = String((self.caption + (self.caption.isEmpty ? "" : " ") + text).suffix(1600))
+                    }
+                    self.offline = interpreter
+                    interpreter.start()
+                    self.phase = .translating
+                } else if let credential {
+                    self.connect(options, key: credential)
+                }
                 for try await packet in packets {
                     guard !Task.isCancelled else { return }
                     self.lastPacket = .now
-                    self.client?.append(packet)
+                    if let interpreter { try await interpreter.accept(packet) }
+                    else { self.client?.append(packet) }
                 }
                 if !Task.isCancelled { self.fail(.interrupted) }
             } catch {
@@ -87,7 +107,8 @@ final class TranslationSession: ObservableObject {
     }
 
     private func connect(_ options: TranslationOptions, key: String) {
-        let socket = OpenAITranslationClient(service: options.service, key: key)
+        guard let service = options.service else { return }
+        let socket = OpenAITranslationClient(service: service, key: key)
         client = socket
         socket.onEvent = { [weak self] event in
             guard let self else { return }
@@ -133,6 +154,8 @@ final class TranslationSession: ObservableObject {
         watchdog = nil
         client?.stop()
         client = nil
+        offline?.stop()
+        offline = nil
         if running { audio.stop() }
         started = nil
         UIApplication.shared.isIdleTimerDisabled = false
@@ -146,6 +169,11 @@ final class TranslationSession: ObservableObject {
         stop()
         phase = .error
         switch reason {
+        case .models: message = "Hold the gear for 1.5 seconds to set up or reinstall offline models."
+        case .languagePack: message = "Check the English and Vietnamese downloads in Apple Translate."
+        case .voice: message = "Download a voice for this language in iPhone Accessibility settings."
+        case .overloaded: message = "Speech is falling behind. Tap Start to rejoin the conversation."
+        case .hot: message = "iPhone needs to cool down. Try again later."
         case .headphones: message = "Put on your AirPods to start"
         case .microphone: message = "iPhone microphone unavailable. Check your audio connection."
         case .interrupted: message = "Audio interrupted. Tap Start to try again."

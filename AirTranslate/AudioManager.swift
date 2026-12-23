@@ -60,7 +60,7 @@ final class AudioManager {
         else if !usesPhoneMic { onFailure?(.microphone) }
     }
 
-    func start() throws -> AsyncThrowingStream<Data, Error> {
+    func start(offline: Bool = false, adaptive: Bool = false) throws -> AsyncThrowingStream<Data, Error> {
         guard hasHeadphones else { throw StreamFailure.headphones }
         try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothA2DP])
         try session.setPrefersInterruptionOnRouteDisconnect(true)
@@ -73,8 +73,8 @@ final class AudioManager {
             guard usesPhoneMic else { throw StreamFailure.microphone }
 
             let graph = AVAudioEngine()
-            let source = try MicrophoneStream(node: graph.inputNode)
-            let queue = try PlaybackQueue(engine: graph) { [weak self] in
+            let source = try MicrophoneStream(node: graph.inputNode, offline: offline)
+            let queue = try PlaybackQueue(engine: graph, adaptive: adaptive) { [weak self] in
                 self?.hasHeadphones == true && self?.usesPhoneMic == true
             }
             input = source
@@ -102,6 +102,18 @@ final class AudioManager {
 
     func resetPlayback() { playback?.reset() }
 
+    var bufferedSeconds: Double { playback?.seconds ?? 0 }
+
+    func pace(waiting: Int, remaining: Double) {
+        playback?.adjust(waiting: waiting, remaining: remaining)
+    }
+
+    func play(_ samples: ArraySlice<Float>) throws {
+        guard hasHeadphones else { throw StreamFailure.headphones }
+        guard engine?.isRunning == true, usesPhoneMic, let playback else { throw StreamFailure.interrupted }
+        try playback.enqueue(samples)
+    }
+
     func stop() {
         let graph = engine
         engine = nil
@@ -120,14 +132,16 @@ final class AudioManager {
 private final class MicrophoneStream {
     private let converter: AVAudioConverter
     private let format: AVAudioFormat
-    private var pcm = PCM()
-    private let pipe = AsyncThrowingStream<Data, Error>.makeStream(bufferingPolicy: .bufferingNewest(8))
+    private var pcm: PCM
+    private let pipe: (stream: AsyncThrowingStream<Data, Error>, continuation: AsyncThrowingStream<Data, Error>.Continuation)
     var packets: AsyncThrowingStream<Data, Error> { pipe.stream }
 
-    init(node: AVAudioInputNode) throws {
+    init(node: AVAudioInputNode, offline: Bool) throws {
+        pcm = PCM(packetSize: offline ? 1024 : PCM.packetBytes)
+        pipe = AsyncThrowingStream<Data, Error>.makeStream(bufferingPolicy: .bufferingNewest(offline ? 100 : 8))
         let source = node.outputFormat(forBus: 0)
         guard source.sampleRate > 0, source.channelCount > 0,
-              let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(PCM.rate),
+              let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: offline ? 16000 : Double(PCM.rate),
                                          channels: 1, interleaved: false),
               let converter = AVAudioConverter(from: source, to: target)
         else { throw StreamFailure.microphone }

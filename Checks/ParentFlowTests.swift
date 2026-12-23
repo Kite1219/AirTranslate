@@ -22,13 +22,26 @@ final class ParentFlowTests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Settings"].exists)
         gear.press(forDuration: 1.8)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.secureTextFields.count, 1)
+        XCTAssertEqual(app.secureTextFields.count, 0)
+        let local = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Offline")).firstMatch
+        XCTAssertTrue(local.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Speed"].exists)
+        XCTAssertFalse(app.staticTexts["Eagerness"].exists)
+        saveScreen("Engine")
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["Set up offline"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.switches["Adaptive catch-up"].exists)
+        XCTAssertTrue(app.staticTexts["Noise suppression"].exists)
+        saveScreen("Offline controls")
+        app.swipeDown()
         let live = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "gpt-live-1.2")).firstMatch
         XCTAssertTrue(live.waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["Speed"].exists)
         live.tap()
         XCTAssertTrue(app.staticTexts["Speed"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Eagerness"].exists)
+        app.swipeUp()
+        XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 3))
+        XCTAssertEqual(app.secureTextFields.count, 1)
         saveScreen("Live settings")
         app.buttons["Done"].tap()
 
@@ -40,6 +53,9 @@ final class ParentFlowTests: XCTestCase {
         let translate = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "gpt-realtime-translate")).firstMatch
         translate.tap()
         XCTAssertTrue(app.staticTexts["Speed"].waitForNonExistence(timeout: 3))
+        local.tap()
+        XCTAssertTrue(app.staticTexts["Speed"].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.secureTextFields.count, 0)
         app.buttons["Done"].tap()
 
         app.terminate()

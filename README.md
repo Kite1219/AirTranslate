@@ -1,6 +1,18 @@
 # AirTranslate
 
-One-tap, one-way interpretation for iPhone with iOS 17 or later. Place the phone near the speaker and listen through AirPods or wired headphones. The iPhone mic stays on while the translation plays.
+One-tap, one-way interpretation for **iPhone with iOS 18 or later**. Place the phone near the speaker. The app uses the iPhone microphone while you hear translated speech in AirPods or wired headphones.
+
+**Offline** is the default for new installations. It needs no account, API key or paid minutes. It downloads speech models and Apple’s language resources during setup. After setup it processes speech on the phone and never switches to an online engine. Existing installations may retain their previous engine selection.
+
+## Set up once for your parents
+
+1. Connect to Wi-Fi. While stopped, **hold the gear for 1.5 seconds**. Choose **Offline** and scroll to **Set up offline**. Keep Settings open while the app downloads and verifies the speech files (156 MB download, 194 MB installed). Accept Apple's separate language download if asked. Wait for both installation checkmarks.
+2. For English speakers, choose **Translate into → Tiếng Việt**. For Vietnamese speakers choose **English**. Offline expects one speaker using the opposite language. **Home screen text** changes only the main screen labels and prompts. Settings follows the phone’s language.
+3. Start with **Balanced**, **Normal** speed and noise suppression, **Adaptive catch-up** on. **Instant** speaks shorter fragments sooner. Longer phrases usually give the translator more context. Captions can be switched off.
+4. In iPhone Accessibility settings, make sure English (US) and Vietnamese voices are installed for English speech and unfamiliar Vietnamese names. Choose enhanced voices if available. If Apple’s translation resources are missing, download English and Vietnamese in Apple Translate and return to Settings.
+5. Tap **Done**. Connect AirPods, tap **Start Translating**, allow microphone access and wait for **Translating**. Tap **Stop** when finished. Calls or a lost headphone route stop the session. Reconnect and tap Start again.
+
+Use **Delete speech models** followed by **Set up offline** to repair damaged speech files. Apple manages its shared language packs separately. No recordings or caption history are saved by the app. Ask the speaker for permission before listening.
 
 ## Get the unsigned IPA from Windows
 
@@ -10,12 +22,12 @@ One-tap, one-way interpretation for iPhone with iOS 17 or later. Place the phone
 
 ```powershell
 git init -b main
-git add .github .gitignore AirTranslate Checks project.yml README.md
+git add .github .gitignore AirTranslate Checks project.yml README.md ARCHITECTURE_RESEARCH.md
 git commit -m "Build AirTranslate for iPhone"
 git push -u https://github.com/YOUR-USERNAME/AirTranslate.git main
 ```
 
-A push to `main` runs XcodeGen, the stream checks and an unsigned Release build with the iPhone SDK. No signing certificates or OpenAI key are needed for the build. The project uses Swift 5 language mode with a Swift 5.9 or newer compiler.
+A push to `main` uses a standard macOS runner to verify pinned native libraries, generate the Xcode project, check streaming logic and package an unsigned Release. The simulator tests download model fixtures separately. The IPA contains no model weights or credentials. See [research and measurements](ARCHITECTURE_RESEARCH.md) and [component notices](AirTranslate/ThirdPartyNotices.txt). This is a personal build. The [Vietnamese recognizer](https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h) has noncommercial restrictions.
 
 ## Install on the iPhone
 
@@ -24,20 +36,15 @@ A push to `main` runs XcodeGen, the stream checks and an unsigned Release build 
 3. If prompted, trust the developer under **Settings → General → VPN & Device Management** and enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) under **Privacy & Security**. Restart and confirm if asked.
 4. [Free personal signing expires after seven days](https://developer.apple.com/help/account/basics/about-your-developer-account). Use Sideloadly’s refresh feature or re-sign with the same account and app ID before expiry.
 
-## Set up once
+## Optional online engines
 
-Hold the gear for **1.5 seconds** while stopped. Enter a dedicated [OpenAI API key](https://platform.openai.com/api-keys), choose your preferences, and tap **Done**. The key is stored in this device’s Keychain. Never paste a key into this repository, a workflow or a support screenshot. An API account with billing and model access is required.
+Only select an OpenAI engine if you want to stream audio to OpenAI and [pay API charges](https://developers.openai.com/api/docs/pricing). Hold the gear, select the engine, enter your own [API key](https://platform.openai.com/api-keys) and tap **Done**. The key is stored in this iPhone’s Keychain. Never distribute a shared key or include one in a build.
 
-- **Home screen text** changes the buttons, labels and prompts on the main screen. It follows the iPhone language until you choose **Tiếng Việt (VN)** or **English (EN)**. Your choice is saved. Settings stays in the iPhone language.
-- **Translate into** separately controls the speech you hear and the translated captions you read.
+- [gpt-realtime-translate](https://developers.openai.com/api/docs/guides/realtime-translation) detects the source language automatically and streams interpreted audio and captions.
+- [gpt-live-1.2](https://developers.openai.com/api/docs/guides/voice-websockets?api=live) is prompted to interpret. Speed and eagerness influence delivery. A conversational model may respond to speech or sometimes wait for a pause.
 
-- [gpt-realtime-translate](https://developers.openai.com/api/docs/guides/realtime-translation) is recommended. It detects the source language and streams translation and captions while speech continues. Both [Vietnamese and English](https://developers.openai.com/cookbook/examples/voice_solutions/realtime_translation_guide) are supported.
-- [gpt-live-1.2](https://developers.openai.com/api/docs/guides/voice-websockets?api=live) is a full-duplex conversational model prompted to interpret. Speed is a spoken pace instruction. [Eagerness](https://developers.openai.com/api/docs/guides/live-conversations) affects when it replies during pauses. It may wait longer or occasionally respond conversationally.
+## Check on a real iPhone
 
-Connect headphones, tap **Start Translating**, allow microphone access and wait for **Translating**. Tap **Stop** when finished, including after locking the screen. Audio continues while locked. Disconnection or a call stops the session. Reconnect headphones and tap Start again. Network drops retry automatically. Audio spoken during a drop is lost.
+After setup, turn on Airplane Mode with Wi-Fi off and Bluetooth on. Confirm **Offline** is visible. Start without headphones to check the warning. Connect AirPods and have someone speak continuously, including names, times and prices. Check that later phrases are heard while the first translations are playing. Repeat with the other language. Try locking the screen and removing an AirPod pair during speech. Confirm the phone stays quiet and the microphone indicator clears on disconnection.
 
-Get consent before streaming nearby speech. The app sends microphone audio, including quiet intervals, to OpenAI while connected. It saves no local recordings or caption history. [API usage costs money](https://developers.openai.com/api/docs/pricing). This personal build uses your own key directly on-device. [OpenAI recommends server-side key handling](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety) for distributed apps. Never distribute a shared key.
-
-## Check on a real phone
-
-Start without headphones and confirm the prompt. With AirPods, have someone speak English continuously, including numbers and names, while Vietnamese audio plays. Check that later sentences are translated without pausing the speaker. Lock the screen, briefly disconnect the network, reconnect, then remove the AirPods during speech. Confirm playback stops, the phone stays quiet and the mic indicator clears. Repeat with English output and the other engine. Bluetooth latency, room noise, overlapping voices and network quality affect results.
+Translation follows the speaker with some delay. Noise, overlapping voices, rapid speech and incomplete clauses can cause mistakes. If queues fill or the phone gets too hot the app stops with a message. Check timing, missed phrases, battery use and heating over a 30-minute conversation on your own phone.

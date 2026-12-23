@@ -1,4 +1,5 @@
 import SwiftUI
+import Translation
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -7,24 +8,11 @@ struct SettingsView: View {
     @State private var hasKey = false
     @State private var keyError = false
     @State private var deleting = false
+    @State private var setup = OfflineSetupState()
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    SecureField(LocalizedStringKey(hasKey ? "Replace saved key" : "OpenAI API key"), text: $replacement)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .privacySensitive()
-                    if hasKey {
-                        Button("Remove saved key", role: .destructive) { deleting = true }
-                    }
-                } header: {
-                    Text("OpenAI API key")
-                } footer: {
-                    Text("Saved in this iPhone’s Keychain. Audio goes directly to OpenAI and uses paid API minutes.")
-                }
-
                 Section {
                     Picker("Translate into", selection: preferences.$language) {
                         ForEach(Language.allCases, id: \.self) { language in
@@ -45,16 +33,23 @@ struct SettingsView: View {
                 Section {
                     Picker("Engine", selection: preferences.$engine) {
                         ForEach(Engine.allCases, id: \.self) { engine in
-                            Text(verbatim: engine.rawValue).tag(engine)
+                            if engine == .offline {
+                                Text("Offline").tag(engine)
+                            } else {
+                                Text(verbatim: engine.rawValue).tag(engine)
+                            }
                         }
                     }
                     .pickerStyle(.inline)
-                    if preferences.engine == .live {
-                        Picker("Speed", selection: preferences.$speed) {
+                    .disabled(setup.installing)
+                    if preferences.engine != .translate {
+                        Picker("Speed", selection: preferences.engine == .offline ? preferences.$offlineSpeed : preferences.$speed) {
                             Text("Slow").tag(Speed.slow)
                             Text("Normal").tag(Speed.normal)
                             Text("Fast").tag(Speed.fast)
                         }
+                    }
+                    if preferences.engine == .live {
                         Picker("Eagerness", selection: preferences.$eagerness) {
                             Text("Low").tag(Eagerness.low)
                             Text("Medium").tag(Eagerness.medium)
@@ -62,23 +57,63 @@ struct SettingsView: View {
                         }
                     }
                 } footer: {
-                    if preferences.engine == .live {
+                    if preferences.engine == .offline {
+                        Text("No key or internet needed after setup. Speak English for Vietnamese output, or Vietnamese for English output.")
+                    } else if preferences.engine == .live {
                         Text("Speed changes the speaking prompt. Higher eagerness encourages earlier replies during pauses.")
                     } else {
                         Text("Recommended for continuous translation. The spoken language is detected automatically.")
                     }
                 }
-            }
-            .navigationTitle("Settings")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { save() }
+
+                if preferences.engine == .offline {
+                    OfflineSetup(setup: setup)
+                    Section {
+                        Toggle("Adaptive catch-up", isOn: preferences.$adaptive)
+                        Picker("Latency", selection: preferences.$latency) {
+                            Text("Instant").tag(Latency.instant)
+                            Text("Balanced").tag(Latency.balanced)
+                        }
+                        Picker("Noise suppression", selection: preferences.$cleanup) {
+                            Text("Off").tag(Cleanup.off)
+                            Text("Normal").tag(Cleanup.normal)
+                            Text("Strong").tag(Cleanup.strong)
+                        }
+                    }
+                } else {
+                    Section {
+                        SecureField(LocalizedStringKey(hasKey ? "Replace saved key" : "OpenAI API key"), text: $replacement)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .privacySensitive()
+                        if hasKey {
+                            Button("Remove saved key", role: .destructive) { deleting = true }
+                        }
+                    } header: {
+                        Text("OpenAI API key")
+                    } footer: {
+                        Text("Saved in this iPhone’s Keychain. Audio goes directly to OpenAI and uses paid API minutes.")
+                    }
+                    .onAppear {
+                        do { hasKey = try KeychainHelper.read() != nil } catch { keyError = true }
+                    }
                 }
             }
-            .onAppear {
-                do { hasKey = try KeychainHelper.read() != nil } catch { keyError = true }
+            .navigationTitle("Settings")
+            .task { setup.languageReady = await OfflinePair.installed() }
+            .translationTask(setup.translation) { session in
+                await setup.prepare(session)
             }
-            .interactiveDismissDisabled(!replacement.isEmpty)
+            .onDisappear { setup.transfer?.cancel() }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { save() }.disabled(setup.installing)
+                }
+            }
+            .onChange(of: preferences.engine) { _, engine in
+                if engine == .offline { replacement = "" }
+            }
+            .interactiveDismissDisabled(!replacement.isEmpty || setup.installing)
             .confirmationDialog("Remove the API key from this iPhone?", isPresented: $deleting) {
                 Button("Remove saved key", role: .destructive) {
                     do {
