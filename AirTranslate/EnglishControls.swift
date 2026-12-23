@@ -54,6 +54,10 @@ struct EnglishControls: View {
     @State private var deletion: ExtraAsset?
     @State private var expanded = false
 
+    init(downloads: EnglishDownloads) {
+        self.downloads = downloads
+    }
+
     var body: some View {
         Section {
             DisclosureGroup("English → Vietnamese", isExpanded: $expanded) {

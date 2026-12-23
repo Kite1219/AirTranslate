@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import Speech
 
 /// Apple SpeechTranscriber operates on installed assets. This path never
@@ -87,6 +87,8 @@ final class NativeEnglish: EnglishStream {
         guard let converted = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else {
             throw StreamFailure.microphone
         }
+        // The converter pulls this buffer synchronously during convert().
+        // Only the finished output is handed to the analyzer.
         var sent = false
         var error: NSError?
         let status = converter.convert(to: converted, error: &error) { _, flag in
