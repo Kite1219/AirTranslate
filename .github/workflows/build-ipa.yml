@@ -17,7 +17,7 @@ permissions:
 jobs:
   build:
     runs-on: ${{ inputs.runner || 'macos-latest' }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
@@ -25,7 +25,18 @@ jobs:
         with:
           persist-credentials: false
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          set -euo pipefail
+          if [[ "$(uname -m)" == arm64 ]]; then
+            brew install xcodegen
+          else
+            # Homebrew builds from source on Intel. Use the verified universal release.
+            cd "$RUNNER_TEMP"
+            curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o xcodegen.zip
+            echo '85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip' | shasum -a 256 -c -
+            unzip -q xcodegen.zip
+            echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          fi
       - name: Fetch and verify pinned iPhone runtimes
         run: python3 Checks/prepare.py
       - name: Generate project
@@ -68,14 +79,19 @@ jobs:
           path: AirTranslate.ipa
           if-no-files-found: error
           compression-level: 0
-      - name: Download real model fixtures for the simulator only
-        run: python3 Checks/prepare.py --fixtures
-      - name: Verify offline models, setup and headphone guard on an iPhone simulator
+      - name: Start iPhone simulator and verify test fixtures
         run: |
           set -euo pipefail
           device=$(xcrun simctl list devices available | awk -F'[()]' '/iPhone .*Shutdown/ && !seen {print $2; seen=1}')
           test -n "$device"
-          xcodebuild test -quiet -project AirTranslate.xcodeproj -scheme AirTranslate \
+          echo "device=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+          python3 Checks/prepare.py --fixtures
+      - name: Verify offline models, setup and headphone guard on an iPhone simulator
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$device"
+          xcodebuild test -project AirTranslate.xcodeproj -scheme AirTranslate \
             -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
             -derivedDataPath build/simulator -resultBundlePath build/ParentFlow.xcresult
       - name: Collect simulator screenshots
