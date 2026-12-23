@@ -83,7 +83,7 @@ struct ContentView: View {
                 .frame(width: 36, height: 36)
                 .background(green, in: RoundedRectangle(cornerRadius: 11))
                 .accessibilityHidden(true)
-            Text(verbatim: "AirTranslate")
+            Text(verbatim: "Eng2Viet Live")
                 .font(.system(.title2, design: .rounded, weight: .bold))
                 .lineLimit(1).minimumScaleFactor(0.7)
             Spacer()

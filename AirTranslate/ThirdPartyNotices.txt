@@ -1,4 +1,4 @@
-AirTranslate offline components
+Eng2Viet Live (formerly AirTranslate) offline components
 
 The application uses sherpa-onnx 2.0.4 and ONNX Runtime 1.28.2.
 Setup downloads from https://github.com/k2-fsa/sherpa-onnx/releases and optional voice weights from Hugging Face. Apple manages its own speech and translation downloads.
@@ -8,7 +8,7 @@ https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/libritts_r/medium
 LibriTTS-R by Google, CC BY 4.0. https://www.openslr.org/141/
 https://creativecommons.org/licenses/by/4.0/
 Carnegie Mellon Pronouncing Dictionary adapted into Piper's phoneme format,
-with additional pronunciation entries by AirTranslate.
+with additional pronunciation entries by Eng2Viet Live (formerly AirTranslate).
 https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690
 See NameVoice/CMU-LICENSE.txt for copyright, terms and disclaimer.
 

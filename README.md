@@ -1,79 +1,139 @@
-# AirTranslate
+<p align="center">
+  <img src="AirTranslate/Assets.xcassets/AppIcon.appiconset/Eng2VietLive.png" width="112" height="112" alt="Eng2Viet Live app icon" />
+</p>
 
-[Download AirTranslate 1.5 for iPhone](https://github.com/Kite1219/AirTranslate/releases/download/v1.5/AirTranslate-1.5.ipa) · [Installation](#install-on-the-iphone) · [Voice comparisons and research](Research/README.md)
+<h1 align="center">Eng2Viet Live</h1>
 
-One-tap, one-way interpretation for **iPhone with iOS 18 or later**. Set the phone on the table with its microphones unobstructed. The app uses the iPhone microphone while you hear translation in AirPods or wired headphones.
+<p align="center">
+  <strong>Open research, reproducible benchmarks, and an offline-first iOS reference app for stable, real-time English-to-Vietnamese live speech translation.</strong>
+</p>
 
-**Offline** is the default for new installations. It needs no account, API key or paid minutes. It downloads speech models and Apple’s language resources during setup. After setup it processes speech on the phone and never switches to an online engine. Existing installations may retain their previous engine selection.
+<p align="center">
+  <a href="https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/AirTranslate-1.5.ipa">Download v1.5 IPA (iPhone)</a> ·
+  <a href="#why-this-repository-stands-out">Capabilities &amp; Research</a> ·
+  <a href="ARCHITECTURE_RESEARCH.md">Architecture &amp; Benchmarks</a> ·
+  <a href="Research/README.md">Voice Experiments</a> ·
+  <a href="#install-on-iphone">Install on iPhone</a>
+</p>
 
-## Set up once for your parents
+---
 
-1. Connect to Wi-Fi. While stopped, **hold the gear for 1.5 seconds**. Choose **Offline** and **Translate into → Tiếng Việt** for English speech. Choose English for Vietnamese speech.
-2. Tap **Set up offline**. Keep Settings open while the app verifies its speech files (about 620 MB total download for English input). Accept Apple’s separate language download if asked. Wait for the installation checkmarks.
-3. Use the defaults for English input. Accuracy first gives the translator more time to consider the whole sentence. Speed sets playback to 0.82×, 1.00× or 1.22×. Keep catch-up off for a steady voice. Home screen text changes only the main screen labels.
-4. In iPhone Accessibility settings, make sure English (US) and Vietnamese voices are installed. Choose enhanced voices if available. The app selects an installed voice at Start for the translated language. If no Vietnamese system voice is installed it uses the downloaded Piper voice instead. If Apple’s translation resources are missing, download English and Vietnamese in Apple Translate and return to Settings.
-5. Tap **Done**. Connect AirPods, tap **Start Translating**, allow microphone access and wait for **Translating**. Tap **Stop** when finished. Calls or a lost headphone route stop the session. Reconnect and tap Start again.
+**Eng2Viet Live** *(formerly AirTranslate)* is built as a practical engineering benchmark and open reference resource for anyone researching or building **low-latency, continuous English-to-Vietnamese live speech translation** on mobile devices.
 
-## Upgrading to 1.5
+Designed for **iPhone (iOS 18 or later)** with AirPods or wired headphones, it captures nearby speech from the iPhone microphone while streaming translated audio privately into your ears — **completely offline by default**, with no account, API key, or cloud dependency after one-time setup. Optional OpenAI streaming engines are also supported for comparison.
 
-Sign the new IPA with the same Apple account and app ID. Keep the existing installation. The 1.5 trial and this release share the same downloads. If upgrading from 1.3, on Wi-Fi hold the gear for 1.5 seconds, choose **Offline → Tiếng Việt** and tap **Download high-accuracy English** (464 MB download, 662 MB installed). If the standard pack is missing, **Set up offline** installs both. Wait for **High-accuracy English installed**, then tap **Done**.
+## Why This Repository Stands Out
 
-## Offline names in 1.5
+Most live-translation demos break down in real rooms: quiet speakers get dropped, proper nouns and brands get garbled, playback queues stall during long conversations, or audio cuts off when the screen locks. This repository documents every layer built to make **English → Vietnamese live interpretation** stable, reproducible, and honest about its tradeoffs:
 
-While stopped, hold the gear for 1.5 seconds. Choose **Offline** and **Tiếng Việt**, then scroll to **Use an English voice for English words** (*Dùng giọng tiếng Anh để đọc từ tiếng Anh*).
+- **Fully offline, overlapping pipeline (iOS 18+):** Runs audio cleanup (GTCRN + Silero VAD), streaming speech recognition (NVIDIA Nemotron / FastConformer via `sherpa-onnx` and ONNX Runtime), Apple on-device translation (`TranslationSession`), and neural TTS (Piper/VITS) concurrently — no cloud fallback in Offline mode.
+- **High-accuracy streaming English ASR:** Uses NVIDIA Nemotron Speech Streaming 0.6B (560 ms chunk export) with adaptive gain control, a 75/25 original-to-denoised blend for room reflections, and a 640 ms VAD pre-roll to preserve weak word onsets.
+- **Context-aware clause stability & anti-stall queues:** Emits immutable committed prefixes, protects multi-word phrases/digits/negations with marker verification, separates source and translated queues, and sheds stale backlog gracefully with nonfatal notices so long conversations stay live.
+- **Mixed-language pronunciation for English names & initials (v1.5):** Instead of forcing Vietnamese TTS voices to spell out brands and names (like *Starbucks*, *Jennifer*, *iPhone*, *Amazon*, or *UPS*), the app splices short English spans synthesized with a pitch- and similarity-matched Piper LibriTTS-R speaker (backed by a 117,509-entry adapted CMUdict lexicon).
+- **Reproducible research & baselines:** Includes runnable Python experiment scripts, scalar screening data across **904 English speaker candidates**, word-error-rate benchmarks across clean/quiet/reverberant/competing-voice conditions, and downloadable synthetic voice-comparison samples.
+- **One-tap usability & safety guards:** Enforces private headphone routing, stops cleanly on audio interruptions or route loss, supports Action Button / Control Center Shortcuts launch, handles thermal throttling gracefully, and offers bilingual home-screen UI switching independently of the translation direction.
+- **Two-way support & optional cloud baselines:** Supports Vietnamese → English offline translation as well as optional `gpt-realtime-translate` and `gpt-live-1.2` OpenAI streaming engines stored behind Keychain-protected user API keys.
 
-- **On by default** — The app uses an English voice for retained English words like Jennifer and Starbucks. UPS stays written as UPS while the voice reads its letters. You may hear the voice change.
-- **Off** — The selected Vietnamese voice reads the whole sentence. It may spell unfamiliar names or pronounce them with a Vietnamese accent.
+## Research Snapshot
 
-The choice is saved on this iPhone and applies the next time translation starts, including from the shortcut. Both settings use the same translation and captions. No extra download is needed for this switch. [Compare the voices](https://github.com/Kite1219/AirTranslate/releases/download/v1.5/AirTranslate-1.5-Voice-Samples.zip).
+Key measurements recorded on Windows using native `sherpa-onnx` 2.0.4 models (pre-translation word errors, lower is better; see [ARCHITECTURE_RESEARCH.md](ARCHITECTURE_RESEARCH.md) for full methodology, caveats, and why physical iPhone validation is still required):
 
-## Listening
+| Test set (English ASR) | 1.3 Balanced | 1.4 Nemotron default |
+|---|---:|---:|
+| Phone & general speech, original (243 words) | 31 / 243 | **19 / 243** |
+| Phone & general speech, simulated room (243 words) | 75 / 243 | **34 / 243** |
+| Audiobook, competing voices (177 words) | 65 / 177 | **55 / 177** |
+| Salon requests, simulated room (138 words) | 10 / 138 | **2 / 138** |
+| Salon requests, competing voices (138 words) | 33 / 138 | **1 / 138** |
 
-English recognition starts in **Automatic** with **Accuracy first** pacing. After setup, this uses NVIDIA Nemotron. Without the new download, Automatic selects installed Apple English when available on iOS 26+, otherwise Standard. Accuracy first uses Apple’s high-fidelity translation when available. Leave the phone on the table away from vibrating tools and fans. People can take turns speaking without needing to reset the session.
+Explore the research materials:
+- **[ARCHITECTURE_RESEARCH.md](ARCHITECTURE_RESEARCH.md)** — Full pipeline design across versions 1.0–1.5, adaptive gain control, queue stability, speaker focus experiments, and recognition measurements.
+- **[Research/README.md](Research/README.md)** — Reproducible scripts (`voices.py`, `compare.py`, `assets.py`) to compare all 904 English voice candidates against 6 Vietnamese Piper voices and regenerate the v1.5 name-pronunciation samples.
+- **[Research/baseline/](Research/baseline/)** — Archived CSV scores, reference acoustic measurements, shortlist notes, and recognition outputs.
+- **[v1.5 Research Archive (.zip)](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/AirTranslate-1.5-Research.zip)** & **[v1.5 Voice Samples (.zip)](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/AirTranslate-1.5-Voice-Samples.zip)** — Pre-generated artifacts from the v1.5 release.
 
-**Vietnamese voice** changes the voice you hear. Try Yến Nhi (South) or Ngọc Lan (North) after downloading the additional five voices (77 MB). The base pack, English upgrade, voice pack and speaker filter can be managed independently. Apple manages its own language assets.
+> **Research caveat:** The committed recognition and voice-similarity benchmarks were run on Windows using public/synthetic clips and do **not** measure physical iPhone microphone acoustics, Bluetooth latency, Apple translation quality, battery life, or thermal behavior.
 
-Under **Advanced settings** you can compare Standard or Apple English, enter up to 15 recognition hints for those two, or try shorter waits. Selecting Apple English prepares its assets on supported devices. Instant uses Standard in Automatic. Upgrading resets English recognition and timing to Automatic and Accuracy first and turns off first-speaker filtering. The optional filter adds delay and can miss replies. Keep it off for ordinary conversations.
+## Quick Start & Setup
 
-The app saves settings and custom terms locally. No recordings or caption history are saved by the app. Ask the speaker for permission before listening.
+1. Connect your iPhone to Wi-Fi. While stopped, **press and hold the gear icon for 1.5 seconds**. Select **Offline** and **Translate into → Vietnamese** for English speech (or **English** for Vietnamese speech).
+2. Tap **Set up offline**. Keep Settings open while the app verifies and installs speech models (~620 MB total download for English input). Accept Apple’s language-resource prompt if shown and wait for the checkmarks.
+3. Keep the defaults for English input: **Automatic** recognition with **Accuracy first** pacing. Adjust **Speed** (`0.82×`, `1.00×`, `1.22×`), keep **Adaptive catch-up** off for a steady pace, and pick your preferred **Home screen text** language.
+4. In iPhone **Accessibility** settings, install English (US) and Vietnamese system voices (enhanced voices if available). If no Vietnamese system voice is installed, the app falls back to the downloaded Piper voice. If Apple translation resources are missing, download English and Vietnamese inside Apple Translate and return to Settings.
+5. Tap **Done**, connect AirPods or wired headphones, tap **Start Translating**, grant microphone access, and wait for **Translating**. Tap **Stop** when finished. Calls or a lost headphone route automatically stop the session.
 
-## Start from the Action button or Control Center
+### Offline English Names & Brands (v1.5)
 
-Set up the downloads and microphone permission first. Open Shortcuts, find **AirTranslate → Start Offline Translation** and add that action to a shortcut. Assign it to the [Action button](https://support.apple.com/guide/shortcuts/apdfea15680b/ios) or add the [Shortcut control](https://support.apple.com/guide/shortcuts/apd06a9201d4/ios) to Control Center and choose that shortcut.
+Hold the gear for 1.5 seconds while stopped, choose **Offline → Vietnamese**, and scroll to **Use an English voice for English words**:
 
-This action opens AirTranslate, selects Offline and starts with the saved language and speed. Use it with Settings closed. iOS may require unlocking. Wait for **Translating**, then press the side button to lock. Keep the app running. On iOS 26 or later translation runs independently of the visible screen. Earlier versions use a SwiftUI translation task. Disconnecting headphones or an audio interruption stops the session.
+- **On (default):** A matched English voice reads retained English words such as *Jennifer*, *Starbucks*, and *UPS* (spelled out letter by letter while remaining written as `UPS`).
+- **Off:** The selected Vietnamese voice reads the entire sentence. Unfamiliar English words may be spelled out or spoken with a Vietnamese accent.
 
-## Build your own unsigned IPA from Windows
+The preference persists on-device and applies on the next session start, including via Shortcuts. Translation, captions, and model downloads are identical either way. [Download the 6-pair voice sample pack](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/AirTranslate-1.5-Voice-Samples.zip).
 
-1. Open [Build unsigned IPA](https://github.com/Kite1219/AirTranslate/actions/workflows/build-ipa.yml). Select a successful run on `main` or use **Run workflow** if you own the repo. The default is `macos-latest`. If Mac capacity is limited, you can select `macos-26-intel` for a manual run. Both produce an arm64 iPhone app.
-2. Sign in to GitHub and download **AirTranslate** under **Artifacts**. Extract the ZIP once to get **AirTranslate.ipa**. Leave the IPA intact.
-3. For your own build, fork this repo, enable Actions in the fork, then use **Run workflow**. To push a local copy to a new empty repo, run the following in its project folder. Replace YOUR-USERNAME with your GitHub login.
+### Listening, Voices & Advanced Controls
 
-```powershell
-git init -b main
-git add .github .gitignore AirTranslate Checks Research project.yml README.md ARCHITECTURE_RESEARCH.md
-git commit -m "Build AirTranslate for iPhone"
-git push -u https://github.com/YOUR-USERNAME/AirTranslate.git main
-```
+- **Placement:** Set the phone flat on a table with its microphones unobstructed, away from vibrating tools or fans. Multiple people can take turns speaking without resetting the session.
+- **Regional Vietnamese voices:** Download the optional 5-voice regional pack (77 MB, Southern and Northern accents) from Settings to switch between speakers. The base pack, English accuracy upgrade, regional voice pack, and optional speaker-focus model (27 MB) are managed independently.
+- **Advanced settings:** Compare **Standard** (FastConformer) or **Apple English** (`SpeechAnalyzer` on iOS 26+), add up to 15 custom recognition hints for those two engines, adjust pacing/noise suppression, or test the optional first-speaker filter (adds latency and is off by default).
+- **Privacy:** Settings and custom hints are stored locally on the iPhone. In Offline mode, the app never uploads audio, saves recordings, or persists caption history. Always obtain speaker permission before listening.
 
-A push to `main` uses a standard macOS runner to verify pinned native libraries, generate the Xcode project, check streaming logic and package an unsigned Release. Manual builds skip the simulator unless requested. Pushes to main run the simulator tests, downloading model fixtures separately. The IPA includes the English pronunciation model and no credentials. See [research and measurements](ARCHITECTURE_RESEARCH.md) and [component notices](AirTranslate/ThirdPartyNotices.txt). This is a personal build. The [Vietnamese recognizer](https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h) has noncommercial restrictions.
+### Start from the Action Button or Control Center
 
-## Install on the iPhone
+After completing setup and granting microphone permission, open **Shortcuts**, add **Eng2Viet Live → Start Offline Translation** (appears under the app name in Shortcuts), and assign it to the [Action button](https://support.apple.com/guide/shortcuts/apdfea15680b/ios) or a [Control Center shortcut control](https://support.apple.com/guide/shortcuts/apd06a9201d4/ios).
 
-1. Install [Sideloadly for Windows](https://sideloadly.io/) and its listed desktop iTunes and iCloud prerequisites. Connect your unlocked iPhone via USB and trust the computer.
-2. Select the phone, drag **AirTranslate-1.5.ipa** or your own built IPA into Sideloadly, enter your Apple Account there and click **Start**. Complete authentication. Sideloadly signs the unsigned app for that phone.
-3. If prompted, trust the developer under **Settings → General → VPN & Device Management** and enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) under **Privacy & Security**. Restart and confirm if asked.
-4. [Free personal signing expires after seven days](https://developer.apple.com/help/account/basics/about-your-developer-account). Use Sideloadly’s refresh feature or re-sign with the same account and app ID before expiry.
+The shortcut opens the app, selects Offline mode, and starts using your saved language and speed. Wait for **Translating**, then lock the screen if desired while keeping the app running. On iOS 26+, translation runs independently of the visible screen; earlier versions use a SwiftUI translation task.
 
-## Optional online engines
+## Upgrading from Earlier Releases (AirTranslate 1.3–1.5)
 
-Only select an OpenAI engine if you want to stream audio to OpenAI and [pay API charges](https://developers.openai.com/api/docs/pricing). Hold the gear, select the engine, enter your own [API key](https://platform.openai.com/api-keys) and tap **Done**. The key is stored in this iPhone’s Keychain. Never distribute a shared key or include one in a build.
+Re-sign the new IPA using the **same Apple Account and app ID** (`com.kiet.airtranslate`) and keep the existing installation intact so downloaded models and preferences are preserved.
 
-- [gpt-realtime-translate](https://developers.openai.com/api/docs/guides/realtime-translation) detects the source language automatically and streams interpreted audio and captions.
-- [gpt-live-1.2](https://developers.openai.com/api/docs/guides/voice-websockets?api=live) is prompted to interpret. Speed and eagerness influence delivery. A conversational model may respond to speech or sometimes wait for a pause.
+If upgrading from 1.3, open Settings on Wi-Fi, choose **Offline → Vietnamese**, and tap **Download high-accuracy English** (464 MB download, 662 MB installed). If the base pack is missing, **Set up offline** installs both.
 
-## Check on a real iPhone
+## Build Your Own Unsigned IPA (No Mac Required)
 
-After setup, turn on Airplane Mode with Wi-Fi off and Bluetooth on. Confirm **Offline** is visible. Start without headphones to check the warning. Connect AirPods and have someone speak continuously, including names, times and prices. Check that later phrases are heard while the first translations are playing. Repeat with the other language. Try locking the screen and removing an AirPod pair during speech. Confirm the phone stays quiet and the microphone indicator clears on disconnection.
+1. Open the [Build unsigned IPA](https://github.com/Kite1219/Eng2Viet-Live/actions/workflows/build-ipa.yml) workflow. Pick a successful run on `main`, or trigger **Run workflow** in your own fork/repo. Default runner is `macos-latest`; `macos-26-intel` is available for manual runs if Apple silicon capacity is queued. Both produce an `arm64` iPhone app.
+2. Download the build artifact under **Artifacts** (currently uploaded as `AirTranslate` containing `AirTranslate.ipa`) and extract the ZIP once to get the unsigned `.ipa`.
+3. To build from a fork, enable GitHub Actions in your fork and click **Run workflow**.
 
-Translation follows the speaker with some delay. Overlapping voices, rapid speech and noise can cause errors. To stay live, the app can combine clauses or skip older queued speech with an on-screen notice. Quality settings stay active when the phone is warm or Low Power Mode is enabled. Critical temperatures stop the session until the phone cools and you restart. [iOS can still reduce performance](https://support.apple.com/en-us/118431). Check timing, missed phrases, heat and battery over a 30-minute conversation on your own phone.
+Pushes to `main` verify pinned native libraries, generate the Xcode project via XcodeGen, run stream-contract checks, package an unsigned Release IPA (including the bundled English pronunciation model and zero credentials), and run simulator tests with separately fetched fixtures. Manual workflow dispatches skip simulator tests unless requested.
+
+## Install on iPhone
+
+1. Install [Sideloadly for Windows](https://sideloadly.io/) along with its listed iTunes and iCloud prerequisites. Connect your unlocked iPhone over USB and trust the computer.
+2. Drag [AirTranslate-1.5.ipa](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/AirTranslate-1.5.ipa) (or your freshly built unsigned IPA) into Sideloadly, enter your Apple Account, and click **Start**.
+3. On iPhone, trust the developer profile under **Settings → General → VPN & Device Management**, and enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) under **Privacy & Security** if prompted.
+4. [Free personal signing expires every seven days](https://developer.apple.com/help/account/basics/about-your-developer-account). Refresh via Sideloadly or re-sign with the same account and app ID before expiration.
+
+## Optional Online Engines
+
+To benchmark cloud translation or use streaming API models, hold the gear icon, select an OpenAI engine, enter your own [OpenAI API key](https://platform.openai.com/api-keys) (stored in the iPhone Keychain; [API charges apply](https://developers.openai.com/api/docs/pricing)), and tap **Done**:
+
+- [`gpt-realtime-translate`](https://developers.openai.com/api/docs/guides/realtime-translation) — Automatic source-language detection with streamed interpreted audio and captions.
+- [`gpt-live-1.2`](https://developers.openai.com/api/docs/guides/voice-websockets?api=live) — Prompt-guided interpretation with configurable speed and eagerness.
+
+## Verify on a Physical iPhone
+
+After setup, enable **Airplane Mode** (Wi-Fi off, Bluetooth on) and confirm **Offline** is active:
+1. Tap **Start Translating** without headphones to verify the AirPods warning appears.
+2. Connect AirPods and have someone speak continuously with names, times, and prices. Confirm later phrases play while earlier translations finish.
+3. Repeat in the reverse direction (Vietnamese → English).
+4. Lock the screen during speech, and test removing headphones mid-sentence to verify audio stays private and the microphone indicator clears.
+5. Check latency, missed phrases, device heat, and battery drain across a 30-minute conversation. Critical device temperatures stop the session until the phone cools; [iOS may still throttle performance](https://support.apple.com/en-us/118431) under sustained load.
+
+## Repository Layout & Backwards Compatibility
+
+| Path | Purpose |
+|---|---|
+| `AirTranslate/` | Native SwiftUI iOS app source, localization catalogs, assets, manifests, and `ThirdPartyNotices.txt`. |
+| `Checks/` | Stream-contract checks, model/UI test targets, runtime fetcher (`prepare.py`), and CMUdict builder (`english_voice.py`). |
+| `Research/` | Reproducible Python voice-matching scripts and archived `baseline/` benchmark outputs. |
+| `ARCHITECTURE_RESEARCH.md` | Detailed architectural rationale, version notes, and measurement logs. |
+| `.github/workflows/build-ipa.yml` | Unsigned IPA CI build and simulator verification workflow. |
+| `project.yml` | XcodeGen specification for building the app and test targets. |
+
+*Note for contributors:* Internal Xcode target/source folder names (`AirTranslate/`), bundle identifier (`com.kiet.airtranslate`), Keychain service key, and existing `v1.5` release asset filenames intentionally retain their original identifiers so existing iPhone installs upgrade cleanly and CI workflows remain unbroken.
+
+## Licensing & Usage Notices
+
+This project is shared for **personal listening and research**. Third-party runtimes and models have separate licenses — review [AirTranslate/ThirdPartyNotices.txt](AirTranslate/ThirdPartyNotices.txt) before redistributing or modifying builds. In particular, the offline [Vietnamese recognizer (`hynt/Zipformer-30M-RNNT-6000h`)](https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h) is licensed under **CC BY-NC-ND 4.0 (noncommercial, no derivatives)**.
