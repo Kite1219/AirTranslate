@@ -1,6 +1,6 @@
 # Offline voice experiments for Eng2Viet Live 1.5
 
-[Listen to all six pairs](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/AirTranslate-1.5-Voice-Samples.zip) · [Design and recognition measurements from earlier versions](../ARCHITECTURE_RESEARCH.md) · [Model sources and credits](../AirTranslate/ThirdPartyNotices.txt)
+[Listen to all six pairs](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/Eng2Viet-Live-1.5-Voice-Samples.zip) · [Design and recognition measurements from earlier versions](../ARCHITECTURE_RESEARCH.md) · [Model sources and credits](../AirTranslate/ThirdPartyNotices.txt)
 
 The question for 1.5 was how to make names easier to recognize without changing the voice for ordinary Vietnamese. The switch affects only playback in offline English-to-Vietnamese sessions. Both modes keep the same caption and name recovery logic.
 

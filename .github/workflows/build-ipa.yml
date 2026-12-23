@@ -81,13 +81,13 @@ jobs:
           test -x "$app/AirTranslate"
           lipo "$app/AirTranslate" -verify_arch arm64
           test ! -d "$app/_CodeSignature"
-          /usr/bin/zip -qry AirTranslate.ipa Payload
-          unzip -tq AirTranslate.ipa
-          shasum -a 256 AirTranslate.ipa
+          /usr/bin/zip -qry Eng2Viet-Live.ipa Payload
+          unzip -tq Eng2Viet-Live.ipa
+          shasum -a 256 Eng2Viet-Live.ipa
       - uses: actions/upload-artifact@v7
         with:
-          name: AirTranslate
-          path: AirTranslate.ipa
+          name: Eng2Viet-Live
+          path: Eng2Viet-Live.ipa
           if-no-files-found: error
           compression-level: 0
       - name: Start iPhone simulator and verify test fixtures

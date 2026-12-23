@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/AirTranslate-1.5.ipa">Download v1.5 IPA (iPhone)</a> ·
+  <a href="https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/Eng2Viet-Live-1.5.ipa">Download v1.5 IPA (iPhone)</a> ·
   <a href="#why-this-repository-stands-out">Capabilities &amp; Research</a> ·
   <a href="ARCHITECTURE_RESEARCH.md">Architecture &amp; Benchmarks</a> ·
   <a href="Research/README.md">Voice Experiments</a> ·
@@ -18,7 +18,7 @@
 
 ---
 
-**Eng2Viet Live** *(formerly AirTranslate)* is built as a practical engineering benchmark and open reference resource for anyone researching or building **low-latency, continuous English-to-Vietnamese live speech translation** on mobile devices.
+**Eng2Viet Live** is built as a practical engineering benchmark and open reference resource for anyone researching or building **low-latency, continuous English-to-Vietnamese live speech translation** on mobile devices.
 
 Designed for **iPhone (iOS 18 or later)** with AirPods or wired headphones, it captures nearby speech from the iPhone microphone while streaming translated audio privately into your ears — **completely offline by default**, with no account, API key, or cloud dependency after one-time setup. Optional OpenAI streaming engines are also supported for comparison.
 
@@ -50,7 +50,7 @@ Explore the research materials:
 - **[ARCHITECTURE_RESEARCH.md](ARCHITECTURE_RESEARCH.md)** — Full pipeline design across versions 1.0–1.5, adaptive gain control, queue stability, speaker focus experiments, and recognition measurements.
 - **[Research/README.md](Research/README.md)** — Reproducible scripts (`voices.py`, `compare.py`, `assets.py`) to compare all 904 English voice candidates against 6 Vietnamese Piper voices and regenerate the v1.5 name-pronunciation samples.
 - **[Research/baseline/](Research/baseline/)** — Archived CSV scores, reference acoustic measurements, shortlist notes, and recognition outputs.
-- **[v1.5 Research Archive (.zip)](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/AirTranslate-1.5-Research.zip)** & **[v1.5 Voice Samples (.zip)](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/AirTranslate-1.5-Voice-Samples.zip)** — Pre-generated artifacts from the v1.5 release.
+- **[v1.5 Research Archive (.zip)](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/Eng2Viet-Live-1.5-Research.zip)** & **[v1.5 Voice Samples (.zip)](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/Eng2Viet-Live-1.5-Voice-Samples.zip)** — Pre-generated artifacts from the v1.5 release.
 
 > **Research caveat:** The committed recognition and voice-similarity benchmarks were run on Windows using public/synthetic clips and do **not** measure physical iPhone microphone acoustics, Bluetooth latency, Apple translation quality, battery life, or thermal behavior.
 
@@ -69,7 +69,7 @@ Hold the gear for 1.5 seconds while stopped, choose **Offline → Vietnamese**, 
 - **On (default):** A matched English voice reads retained English words such as *Jennifer*, *Starbucks*, and *UPS* (spelled out letter by letter while remaining written as `UPS`).
 - **Off:** The selected Vietnamese voice reads the entire sentence. Unfamiliar English words may be spelled out or spoken with a Vietnamese accent.
 
-The preference persists on-device and applies on the next session start, including via Shortcuts. Translation, captions, and model downloads are identical either way. [Download the 6-pair voice sample pack](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/AirTranslate-1.5-Voice-Samples.zip).
+The preference persists on-device and applies on the next session start, including via Shortcuts. Translation, captions, and model downloads are identical either way. [Download the 6-pair voice sample pack](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/Eng2Viet-Live-1.5-Voice-Samples.zip).
 
 ### Listening, Voices & Advanced Controls
 
@@ -84,7 +84,7 @@ After completing setup and granting microphone permission, open **Shortcuts**, a
 
 The shortcut opens the app, selects Offline mode, and starts using your saved language and speed. Wait for **Translating**, then lock the screen if desired while keeping the app running. On iOS 26+, translation runs independently of the visible screen; earlier versions use a SwiftUI translation task.
 
-## Upgrading from Earlier Releases (AirTranslate 1.3–1.5)
+## Upgrading from Earlier Releases (1.3–1.5)
 
 Re-sign the new IPA using the **same Apple Account and app ID** (`com.kiet.airtranslate`) and keep the existing installation intact so downloaded models and preferences are preserved.
 
@@ -93,7 +93,7 @@ If upgrading from 1.3, open Settings on Wi-Fi, choose **Offline → Vietnamese**
 ## Build Your Own Unsigned IPA (No Mac Required)
 
 1. Open the [Build unsigned IPA](https://github.com/Kite1219/Eng2Viet-Live/actions/workflows/build-ipa.yml) workflow. Pick a successful run on `main`, or trigger **Run workflow** in your own fork/repo. Default runner is `macos-latest`; `macos-26-intel` is available for manual runs if Apple silicon capacity is queued. Both produce an `arm64` iPhone app.
-2. Download the build artifact under **Artifacts** (currently uploaded as `AirTranslate` containing `AirTranslate.ipa`) and extract the ZIP once to get the unsigned `.ipa`.
+2. Download the build artifact under **Artifacts** (`Eng2Viet-Live`, containing `Eng2Viet-Live.ipa`) and extract the ZIP once to get the unsigned `.ipa`.
 3. To build from a fork, enable GitHub Actions in your fork and click **Run workflow**.
 
 Pushes to `main` verify pinned native libraries, generate the Xcode project via XcodeGen, run stream-contract checks, package an unsigned Release IPA (including the bundled English pronunciation model and zero credentials), and run simulator tests with separately fetched fixtures. Manual workflow dispatches skip simulator tests unless requested.
@@ -101,7 +101,7 @@ Pushes to `main` verify pinned native libraries, generate the Xcode project via 
 ## Install on iPhone
 
 1. Install [Sideloadly for Windows](https://sideloadly.io/) along with its listed iTunes and iCloud prerequisites. Connect your unlocked iPhone over USB and trust the computer.
-2. Drag [AirTranslate-1.5.ipa](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/AirTranslate-1.5.ipa) (or your freshly built unsigned IPA) into Sideloadly, enter your Apple Account, and click **Start**.
+2. Drag [Eng2Viet-Live-1.5.ipa](https://github.com/Kite1219/Eng2Viet-Live/releases/download/v1.5/Eng2Viet-Live-1.5.ipa) (or your freshly built unsigned IPA) into Sideloadly, enter your Apple Account, and click **Start**.
 3. On iPhone, trust the developer profile under **Settings → General → VPN & Device Management**, and enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) under **Privacy & Security** if prompted.
 4. [Free personal signing expires every seven days](https://developer.apple.com/help/account/basics/about-your-developer-account). Refresh via Sideloadly or re-sign with the same account and app ID before expiration.
 
@@ -132,7 +132,7 @@ After setup, enable **Airplane Mode** (Wi-Fi off, Bluetooth on) and confirm **Of
 | `.github/workflows/build-ipa.yml` | Unsigned IPA CI build and simulator verification workflow. |
 | `project.yml` | XcodeGen specification for building the app and test targets. |
 
-*Note for contributors:* Internal Xcode target/source folder names (`AirTranslate/`), bundle identifier (`com.kiet.airtranslate`), Keychain service key, and existing `v1.5` release asset filenames intentionally retain their original identifiers so existing iPhone installs upgrade cleanly and CI workflows remain unbroken.
+*Note for contributors:* Internal Xcode target/source folder names (`AirTranslate/`), bundle identifier (`com.kiet.airtranslate`), and Keychain service key intentionally remain unchanged so existing iPhone installs upgrade seamlessly and CI/development workflows stay unbroken.
 
 ## Licensing & Usage Notices
 
