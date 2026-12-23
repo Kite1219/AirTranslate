@@ -14,7 +14,7 @@ enum Engine: String, CaseIterable {
 
 enum Speed: String, CaseIterable { case slow, normal, fast }
 enum Eagerness: String, CaseIterable { case low, medium, high }
-enum Latency: String { case instant, balanced }
+enum Latency: String { case instant, balanced, accuracy }
 enum Cleanup: String { case off, normal, strong, wind }
 
 struct TranslationOptions {
@@ -23,7 +23,7 @@ struct TranslationOptions {
     var speed: Speed = .normal
     var eagerness: Eagerness = .medium
     var captions = true
-    var latency: Latency = .balanced
+    var latency: Latency = .accuracy
     var cleanup: Cleanup = .normal
     var adaptive = false
     var english = EnglishSettings()
@@ -82,7 +82,7 @@ struct LiveInterpreter: TranslationService {
 }
 
 enum StreamFailure: Error, Equatable {
-    case models, languagePack, voice, hot, englishModel
+    case models, languagePack, voice, hot, englishModel, accuracyPack
     case network, credentials, access, quota, invalidEvent, rejected, microphone, headphones, interrupted
 
     static func classify(code: String?, type: String?) -> Self {

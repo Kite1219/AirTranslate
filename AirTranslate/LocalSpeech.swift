@@ -26,17 +26,21 @@ final class SpeechFrontEnd {
     private var buffer: ClauseBuffer
     var following: String { buffer.following }
     private let options: TranslationOptions
+    private let wetFraction: Float
     private var delay = [Float]()
     private var preRoll = [Float]()
     private var window = [Float]()
     private var speechSamples = 0
     private var lastPass = 0
-    private var thermal = ThermalRecovery()
     private var leveler = SpeechLeveler()
     private var ticks = 0
 
-    init(options: TranslationOptions, folder: URL = ModelPack.folder, native: Bool = false) throws {
+    init(options: TranslationOptions, folder: URL = ModelPack.folder,
+         source: EnglishEngine.Source = .compact, highAccuracyFolder: URL = ModelPack.accuracyFolder) throws {
         self.options = options
+        // Nemotron retained more words through simulated room reflections
+        // when more of the time-aligned original speech was preserved.
+        wetFraction = source == .large && options.cleanup == .normal ? 0.25 : 0.65
         buffer = ClauseBuffer(latency: options.latency, english: options.language == .vietnamese)
         let paths = Paths(folder)
         defer { withExtendedLifetime(paths) {} }
@@ -61,20 +65,19 @@ final class SpeechFrontEnd {
         }
         if options.language == .vietnamese {
             if options.english.focus { focus = try SpeakerFocus(folder: folder) }
-            if native { return }
+            if source == .apple { return }
+            let large = source == .large
+            let englishPaths = large ? Paths(highAccuracyFolder) : paths
+            defer { withExtendedLifetime(englishPaths) {} }
             var config = SherpaOnnxOnlineRecognizerConfig()
             config.feat_config.sample_rate = 16000
             config.feat_config.feature_dim = 80
-            config.model_config.transducer.encoder = paths.file("en-encoder.onnx")
-            config.model_config.transducer.decoder = paths.file("en-decoder.onnx")
-            config.model_config.transducer.joiner = paths.file("en-joiner.onnx")
-            config.model_config.tokens = paths.file("en-tokens.txt")
-            config.model_config.num_threads = 2
-            // Explore three competing token paths in Balanced mode. Keep
-            // greedy search for Instant and when the device is already hot.
-            let balanced = options.latency == .balanced && !thermal.reduced &&
-                ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue &&
-                !ProcessInfo.processInfo.isLowPowerModeEnabled
+            config.model_config.transducer.encoder = englishPaths.file("en-encoder.onnx")
+            config.model_config.transducer.decoder = englishPaths.file("en-decoder.onnx")
+            config.model_config.transducer.joiner = englishPaths.file("en-joiner.onnx")
+            config.model_config.tokens = englishPaths.file("en-tokens.txt")
+            config.model_config.num_threads = large ? 4 : 2
+            let balanced = !large && options.latency != .instant
             let method = balanced ? "modified_beam_search" : "greedy_search"
             var hotwords = ""
             if balanced {
@@ -152,12 +155,7 @@ final class SpeechFrontEnd {
     private func condition(_ samples: [Float]) throws -> [Float] {
         ticks += 1
         if ticks % 32 == 0 {
-            let wasReduced = thermal.reduced
-            try thermal.observe(ProcessInfo.processInfo.thermalState)
-            if wasReduced != thermal.reduced, let denoiser {
-                SherpaOnnxOnlineSpeechDenoiserReset(denoiser)
-                delay.removeAll(keepingCapacity: true)
-            }
+            try CriticalTemperature.check(ProcessInfo.processInfo.thermalState)
         }
         let leveled = options.language == .english ? samples :
             leveler.process(samples, speechActive: active, wind: options.cleanup == .wind)
@@ -214,7 +212,7 @@ final class SpeechFrontEnd {
             if preRoll.count > 5120 { preRoll.removeFirst(preRoll.count - 5120) }
         } else {
             window.append(contentsOf: chunk)
-            let interval = thermal.reduced ? 32000 : (options.latency == .instant ? 11200 : 17600)
+            let interval = options.latency == .instant ? 11200 : 17600
             guard final || speechSamples - lastPass >= interval else { return [] }
             lastPass = speechSamples
             text = try decodeVietnamese()
@@ -236,7 +234,7 @@ final class SpeechFrontEnd {
     }
 
     private func clean(_ samples: [Float]) throws -> [Float] {
-        guard let denoiser, !thermal.reduced else { return samples }
+        guard let denoiser else { return samples }
         guard let result = SherpaOnnxOnlineSpeechDenoiserRun(denoiser, samples, Int32(samples.count), 16000)
         else { throw StreamFailure.models }
         defer { SherpaOnnxDestroyDenoisedAudio(result) }
@@ -248,7 +246,8 @@ final class SpeechFrontEnd {
         // dry delayed signal to that output before mixing to avoid double speech.
         delay.append(contentsOf: samples)
         guard count <= delay.count else { throw StreamFailure.models }
-        let mixed = (0..<count).map { 0.35 * delay[$0] + 0.65 * wet[$0] }
+        let dryFraction = 1 - wetFraction
+        let mixed = (0..<count).map { dryFraction * delay[$0] + wetFraction * wet[$0] }
         delay.removeFirst(count)
         return mixed
     }

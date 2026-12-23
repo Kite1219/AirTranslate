@@ -16,6 +16,11 @@ VoxCeleb models use Creative Commons Attribution 4.0.
 https://creativecommons.org/licenses/by/4.0/
 The application uses the sherpa-onnx export of this model.
 
+NVIDIA Nemotron Speech Streaming English 0.6B, sherpa-onnx INT8 conversion with 560 ms chunks
+https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b
+NVIDIA Open Model License
+https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+
 NVIDIA FastConformer hybrid streaming, INT8 ONNX conversion from sherpa-onnx
 https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi
 Creative Commons Attribution 4.0

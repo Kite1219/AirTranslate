@@ -76,31 +76,10 @@ struct SettingsView: View {
                 }
 
                 if preferences.engine == .offline {
-                    OfflineSetup(setup: setup)
+                    OfflineSetup(setup: setup, english: preferences.language == .vietnamese)
                         .disabled(extras.running != nil)
-                    if preferences.language == .vietnamese && setup.downloaded {
-                        EnglishControls(downloads: extras)
-                            .disabled(setup.installing)
-                    }
-                    Section {
-                        Toggle("Adaptive catch-up", isOn: preferences.$adaptive)
-                    } footer: {
-                        Text("Speed controls the voice you hear. Turn off catch-up for a steady pace. When on, it can speed up the next phrase by 6% if speech backs up.")
-                    }
-                    Section {
-                        Picker("Latency", selection: preferences.$latency) {
-                            Text("Instant").tag(Latency.instant)
-                            Text("Balanced").tag(Latency.balanced)
-                        }
-                        Picker("Noise suppression", selection: preferences.$cleanup) {
-                            Text("Off").tag(Cleanup.off)
-                            Text("Normal").tag(Cleanup.normal)
-                            Text("Strong").tag(Cleanup.strong)
-                            if preferences.language == .vietnamese || preferences.cleanup == .wind {
-                                Text("Wind").tag(Cleanup.wind)
-                            }
-                        }
-                    }
+                    EnglishControls(downloads: extras, ready: setup.downloaded)
+                        .disabled(setup.installing)
                 } else {
                     Section {
                         SecureField(LocalizedStringKey(hasKey ? "Replace saved key" : "OpenAI API key"), text: $replacement)
@@ -122,10 +101,17 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .task { setup.languageReady = await OfflinePair.installed() }
+            .onChange(of: busy) { _, active in
+                UIApplication.shared.isIdleTimerDisabled = active
+            }
             .translationTask(setup.translation) { session in
                 await setup.prepare(session)
             }
-            .onDisappear { setup.transfer?.cancel(); extras.task?.cancel() }
+            .onDisappear {
+                if busy { UIApplication.shared.isIdleTimerDisabled = false }
+                setup.transfer?.cancel()
+                extras.task?.cancel()
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { save() }.disabled(busy)

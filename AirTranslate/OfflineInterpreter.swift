@@ -20,8 +20,8 @@ struct OfflineHost: View {
 private actor Decoder {
     private var model: SpeechFrontEnd?
 
-    func prepare(_ options: TranslationOptions, native: Bool) throws {
-        model = try SpeechFrontEnd(options: options, native: native)
+    func prepare(_ options: TranslationOptions, source: EnglishEngine.Source) throws {
+        model = try SpeechFrontEnd(options: options, source: source)
     }
 
     func filter(_ bytes: Data, discontinuity: Bool) throws -> [Float] {
@@ -79,16 +79,30 @@ final class OfflineInterpreter: Identifiable {
     }
 
     func prepare() async throws {
+        try CriticalTemperature.check(ProcessInfo.processInfo.thermalState)
         do { try await ModelPack.verify() } catch { throw StreamFailure.models }
         guard await OfflinePair.installed() else { throw StreamFailure.languagePack }
         try Task.checkCancellation()
-        if options.language == .vietnamese, options.english.native {
-            if #available(iOS 26.0, *) {
+        var source: EnglishEngine.Source = .compact
+        if options.language == .vietnamese {
+            let large = ModelPack.accuracyInstalled
+            var apple = false
+            if #available(iOS 26.0, *), options.english.engine == .automatic, !large,
+               options.latency != .instant {
+                apple = await NativeEnglish.installed()
+            }
+            source = options.english.engine.select(pacing: options.latency, largeInstalled: large, appleInstalled: apple)
+            if source == .apple {
+                guard #available(iOS 26.0, *) else { throw StreamFailure.englishModel }
                 do { recognition = try await NativeEnglish(options: options) }
                 catch { throw StreamFailure.englishModel }
+            } else if source == .large {
+                do { try await ModelPack.verify(in: ModelPack.accuracyFolder, packs: ModelPack.accurate) }
+                catch { throw StreamFailure.accuracyPack }
             }
         }
-        try await decoder.prepare(options, native: recognition != nil)
+        try Task.checkCancellation()
+        try await decoder.prepare(options, source: source)
         try Task.checkCancellation()
         // Pin one voice for the entire session. Previously even a single
         // unfamiliar name could switch between Piper and Apple and back.
@@ -156,7 +170,7 @@ final class OfflineInterpreter: Identifiable {
         var context = InterpreterContext()
         var currentEpoch = 0
         var quality: Translation.TranslationSession?
-        if #available(iOS 26.4, *), vietnamese, options.latency == .balanced {
+        if #available(iOS 26.4, *), vietnamese, options.latency != .instant {
             let assets = LanguageAvailability(preferredStrategy: .highFidelity)
             if await assets.status(from: OfflinePair.english, to: OfflinePair.vietnamese) == .installed {
                 quality = Translation.TranslationSession(installedSource: OfflinePair.english,
@@ -174,19 +188,19 @@ final class OfflineInterpreter: Identifiable {
                     }
                     let source = vietnamese ? InterpreterContext.prepare(entry.text) : entry.text
                     let began = ContinuousClock.now
-                    let room = pending.isEmpty && translated.count < 2 && began >= slowUntil
-                        && !ProcessInfo.processInfo.isLowPowerModeEnabled
-                        && ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
-                    let preferred = room ? (quality ?? translator) : translator
+                    let accurate = options.latency == .accuracy
+                    let room = pending.count <= (accurate ? 1 : 0) && translated.count < (accurate ? 4 : 2)
+                        && began >= slowUntil
+                    let preferred = (accurate || room) ? (quality ?? translator) : translator
                     let window = context.request(source: source, following: entry.following,
-                        time: entry.time, useContext: vietnamese && room && options.latency == .balanced)
+                        time: entry.time, useContext: vietnamese && room && options.latency != .instant)
                     var candidate: String?
                     if let window, let result = try? await preferred.translate(window) {
                         candidate = context.extract(result.targetText, for: source)
                     }
                     guard !stopped, !Task.isCancelled else { return }
                     if candidate == nil {
-                        let plain = window == nil ? preferred : translator
+                        let plain = (accurate || window == nil) ? preferred : translator
                         do { candidate = try await plain.translate(source).targetText }
                         catch {
                             guard !stopped, !Task.isCancelled else { return }
@@ -194,8 +208,8 @@ final class OfflineInterpreter: Identifiable {
                         }
                     }
                     guard !stopped, !Task.isCancelled else { return }
-                    if began.duration(to: .now) > .milliseconds(850) {
-                        slowUntil = ContinuousClock.now.advanced(by: .seconds(12))
+                    if began.duration(to: .now) > .milliseconds(accurate ? 1600 : 850) {
+                        slowUntil = ContinuousClock.now.advanced(by: .seconds(accurate ? 4 : 12))
                     }
                     let raw = (candidate ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                     let text = vietnamese ? InterpreterContext.address(raw, source: source, listener: options.english.listener) : raw

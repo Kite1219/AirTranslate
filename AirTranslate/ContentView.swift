@@ -185,7 +185,7 @@ struct ContentView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         if session.caption.isEmpty {
-                            Text(LocalizedStringKey(session.running ? "Waiting for speech…" : "Place the iPhone near the speaker."))
+                            Text(LocalizedStringKey(session.running ? "Waiting for speech…" : "Set the iPhone down and tap Start."))
                                 .foregroundStyle(.secondary)
                         } else {
                             Text(verbatim: session.caption)

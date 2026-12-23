@@ -30,9 +30,15 @@ final class ParentFlowTests: XCTestCase {
         saveScreen("Engine")
         app.swipeUp()
         XCTAssertTrue(app.buttons["Set up offline"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.switches["Adaptive catch-up"].exists)
+        let advanced = app.descendants(matching: .any)["Advanced settings"].firstMatch
+        XCTAssertTrue(advanced.waitForExistence(timeout: 4))
+        advanced.tap()
         XCTAssertTrue(app.switches["Adaptive catch-up"].exists)
         XCTAssertTrue(app.staticTexts["Noise suppression"].exists)
+        XCTAssertFalse(app.switches["Directional microphone"].exists)
         saveScreen("Offline controls")
+        advanced.tap()
         app.swipeDown()
         let live = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "gpt-live-1.2")).firstMatch
         XCTAssertTrue(live.waitForExistence(timeout: 3))

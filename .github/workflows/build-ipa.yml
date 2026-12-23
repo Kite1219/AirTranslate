@@ -68,6 +68,7 @@ jobs:
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.kiet.airtranslate
           test "$(plutil -extract MinimumOSVersion raw "$app/Info.plist")" = 18.0
           test -s "$app/OfflineAssets.json"
+          test -s "$app/EnglishAssets.json"
           test -s "$app/Metadata.appintents/extract.actionsdata"
           test -s "$app/FocusCompute.txt"
           test ! -d "$app/OfflineFixtures"

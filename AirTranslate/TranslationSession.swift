@@ -63,8 +63,7 @@ final class TranslationSession: ObservableObject {
                 let interpreter = local ? OfflineInterpreter(options: options, audio: self.audio) : nil
                 try await interpreter?.prepare()
                 try Task.checkCancellation()
-                let packets = try self.audio.start(offline: local, speed: options.speed,
-                    directed: local && options.language == .vietnamese && options.english.directed)
+                let packets = try self.audio.start(offline: local, speed: options.speed)
                 UIApplication.shared.isIdleTimerDisabled = true
                 if let interpreter {
                     interpreter.onFailure = { [weak self] error in self?.fail(error) }
@@ -188,7 +187,8 @@ final class TranslationSession: ObservableObject {
         stop()
         phase = .error
         switch reason {
-        case .englishModel: message = "Apple English is unavailable. Turn off Apple English in Settings or download it again."
+        case .englishModel: message = "Apple English is unavailable. Choose Automatic in Advanced settings."
+        case .accuracyPack: message = "Reinstall high-accuracy English in Settings."
         case .models: message = "Hold the gear for 1.5 seconds to set up or reinstall offline models."
         case .languagePack: message = "Check the English and Vietnamese downloads in Apple Translate."
         case .voice: message = "Download a voice for this language in iPhone Accessibility settings."

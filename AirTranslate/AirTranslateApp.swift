@@ -19,6 +19,7 @@ struct Preferences: DynamicProperty {
     @AppStorage("engine") var engine: Engine = .offline
     @AppStorage("offlineSpeed") var offlineSpeed: Speed = .normal
     @AppStorage("latency") var latency: Latency = .balanced
+    @AppStorage("englishPacing") var englishPacing: Latency = .accuracy
     @AppStorage("cleanup") var cleanup: Cleanup = .normal
     @AppStorage("adaptive") var adaptive = false
     @AppStorage("speed") var speed: Speed = .normal
@@ -27,15 +28,16 @@ struct Preferences: DynamicProperty {
 
     @AppStorage("vnVoice") var voice: VietnameseSpeaker = .automatic
     @AppStorage("vnAddress") var listener: Listener = .automatic
-    @AppStorage("directedMic") var directed = false
-    @AppStorage("focusSpeaker") var focus = false
-    @AppStorage("nativeEnglish") var native = false
+    @AppStorage("onlyFirstVoice") var focus = false
+    @AppStorage("englishRecognition") var englishEngine: EnglishEngine = .automatic
     @AppStorage("recognitionHints") var phrases = ""
 
     var options: TranslationOptions {
         TranslationOptions(language: language, engine: engine, speed: engine == .offline ? offlineSpeed : speed,
-                           eagerness: eagerness, captions: captions, latency: latency, cleanup: cleanup, adaptive: adaptive,
-                           english: EnglishSettings(voice: voice, listener: listener, directed: directed,
-                                                    focus: focus, native: native, phrases: phrases))
+                           eagerness: eagerness, captions: captions,
+                           latency: language == .vietnamese ? englishPacing : latency,
+                           cleanup: cleanup, adaptive: adaptive,
+                           english: EnglishSettings(voice: voice, listener: listener,
+                                                    focus: focus, engine: englishEngine, phrases: phrases))
     }
 }

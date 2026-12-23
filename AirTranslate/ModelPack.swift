@@ -15,24 +15,31 @@ struct ModelPack: Decodable {
     let files: [Asset]
 
     static let folder = URL.applicationSupportDirectory.appending(path: "Speech-v1", directoryHint: .isDirectory)
-    static let manifest: [ModelPack] = {
-        guard let url = Bundle.main.url(forResource: "OfflineAssets", withExtension: "json"),
+    static let accuracyFolder = URL.applicationSupportDirectory.appending(path: "English-v2", directoryHint: .isDirectory)
+    static let manifest = load("OfflineAssets")
+    static let accurate = load("EnglishAssets")
+    private static func load(_ name: String) -> [ModelPack] {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "json"),
               let bytes = try? Data(contentsOf: url),
               let packs = try? JSONDecoder().decode([ModelPack].self, from: bytes)
         else { return [] }
         return packs
-    }()
+    }
     static var downloadSize: Int { manifest.reduce(0) { $0 + $1.bytes } }
+    static var accuracySize: Int { accurate.reduce(0) { $0 + $1.bytes } }
+    static var accuracyInstalled: Bool { FileManager.default.fileExists(atPath: accuracyFolder.path) }
     static var installed: Bool { FileManager.default.fileExists(atPath: folder.path) }
 
-    static func verify(in directory: URL = folder) async throws {
-        guard !manifest.isEmpty else { throw StreamFailure.models }
-        for file in manifest.flatMap(\.files) {
+    static func verify(in directory: URL = folder, packs: [ModelPack] = manifest) async throws {
+        guard !packs.isEmpty else { throw StreamFailure.models }
+        for file in packs.flatMap(\.files) {
             try verifyFile(directory.appending(path: file.name), bytes: file.bytes, digest: file.sha256)
         }
     }
 
-    static func install(progress: @escaping @Sendable (Int) -> Void) async throws {
+    static func install(accuracy: Bool = false, progress: @escaping @Sendable (Int) -> Void) async throws {
+        let folder = accuracy ? accuracyFolder : Self.folder
+        let packs = accuracy ? accurate : manifest
         let fm = FileManager.default
         let staging = folder.deletingLastPathComponent().appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try fm.createDirectory(at: staging, withIntermediateDirectories: true,
@@ -45,7 +52,7 @@ struct ModelPack: Decodable {
         let network = URLSession(configuration: config)
         defer { network.invalidateAndCancel() }
         var completed = 0
-        for pack in manifest {
+        for pack in packs {
             try Task.checkCancellation()
             let url = URL(string: "https://github.com/k2-fsa/sherpa-onnx/releases/download/" + pack.path)!
             let monitor = DownloadProgress { [completed] written in
@@ -58,13 +65,13 @@ struct ModelPack: Decodable {
             completed += pack.bytes
             progress(completed)
         }
-        try await verify(in: staging)
+        try await verify(in: staging, packs: packs)
         try Task.checkCancellation()
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         var stagedDirectory = staging
         try stagedDirectory.setResourceValues(values)
-        if installed {
+        if fm.fileExists(atPath: folder.path) {
             _ = try fm.replaceItemAt(folder, withItemAt: staging)
         } else {
             try fm.moveItem(at: staging, to: folder)

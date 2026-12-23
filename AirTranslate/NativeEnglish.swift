@@ -37,6 +37,11 @@ final class NativeEnglish: EnglishStream {
         }
     }
 
+    static func installed() async -> Bool {
+        guard let module = await module() else { return false }
+        return await AssetInventory.status(forModules: [module]) == .installed
+    }
+
     init(options: TranslationOptions) async throws {
         guard let module = await Self.module(),
               await AssetInventory.status(forModules: [module]) == .installed,

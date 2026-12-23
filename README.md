@@ -1,32 +1,30 @@
 # AirTranslate
 
-One-tap, one-way interpretation for **iPhone with iOS 18 or later**. Place the phone near the speaker. The app uses the iPhone microphone while you hear translated speech in AirPods or wired headphones.
+One-tap, one-way interpretation for **iPhone with iOS 18 or later**. Set the phone on the table with its microphones unobstructed. The app uses the iPhone microphone while you hear translation in AirPods or wired headphones.
 
 **Offline** is the default for new installations. It needs no account, API key or paid minutes. It downloads speech models and Apple’s language resources during setup. After setup it processes speech on the phone and never switches to an online engine. Existing installations may retain their previous engine selection.
 
 ## Set up once for your parents
 
-1. Connect to Wi-Fi. While stopped, **hold the gear for 1.5 seconds**. Choose **Offline** and scroll to **Set up offline**. Keep Settings open while the app downloads and verifies the speech files (156 MB download, 194 MB installed). Accept Apple's separate language download if asked. Wait for both installation checkmarks.
-2. For English speakers, choose **Translate into → Tiếng Việt**. For Vietnamese speakers choose **English**. Offline expects one speaker using the opposite language. **Home screen text** changes only the main screen labels and prompts. Settings follows the phone’s language.
-3. Start with **Balanced**, **Normal** speed and noise suppression, **Adaptive catch-up** off. Slow plays at 0.82×, Normal at 1.00× and Fast at 1.22×. With catch-up enabled, a queue of four waiting phrases can raise synthesis speed by 6% at the next phrase boundary. **Instant** speaks shorter fragments sooner. Longer phrases usually give the translator more context. Captions can be switched off.
+1. Connect to Wi-Fi. While stopped, **hold the gear for 1.5 seconds**. Choose **Offline** and **Translate into → Tiếng Việt** for English speech. Choose English for Vietnamese speech.
+2. Tap **Set up offline**. Keep Settings open while the app verifies its speech files (about 620 MB total download for English input). Accept Apple’s separate language download if asked. Wait for the installation checkmarks.
+3. Use the defaults for English input. Accuracy first gives the translator more time to consider the whole sentence. Speed sets playback to 0.82×, 1.00× or 1.22×. Keep catch-up off for a steady voice. Home screen text changes only the main screen labels.
 4. In iPhone Accessibility settings, make sure English (US) and Vietnamese voices are installed. Choose enhanced voices if available. The app picks one installed voice at Start and sticks with it. If no Vietnamese system voice is installed it uses the downloaded Piper voice instead. If Apple’s translation resources are missing, download English and Vietnamese in Apple Translate and return to Settings.
 5. Tap **Done**. Connect AirPods, tap **Start Translating**, allow microphone access and wait for **Translating**. Tap **Stop** when finished. Calls or a lost headphone route stop the session. Reconnect and tap Start again.
 
-Use **Delete speech models** followed by **Set up offline** to repair damaged speech files. Apple manages its shared language packs separately. No recordings or caption history are saved by the app. Ask the speaker for permission before listening.
+## Upgrading from 1.3
 
-## English → Vietnamese in trial 1.3
+Sign the trial with the same Apple account and app ID. Keep the existing installation. On Wi-Fi, hold the gear for 1.5 seconds, choose **Offline → Tiếng Việt** and tap **Download high-accuracy English** (464 MB download, 662 MB installed). If the standard pack is missing, **Set up offline** installs both. Wait for **High-accuracy English installed**, then tap **Done**. To repair a corrupt pack, remove it under **Manage downloads**, then download it again.
 
-If you already set up 1.2, keep the existing speech files. Select **Offline**, **Tiếng Việt**, **Balanced** and **Normal** noise suppression. Keep catch-up off for a steady speed. Balanced uses the surrounding words when it can isolate the new translation. It waits a little longer for qualifiers such as “but don't cut the sides.” It includes everyday vocabulary for appointments, travel, shopping and salon visits.
+## Listening in 1.4
 
-Expand **English → Vietnamese** after setup for optional controls. You can leave them all at their defaults.
+English recognition starts in **Automatic** with **Accuracy first** pacing. After setup, this uses NVIDIA Nemotron. Without the new download, Automatic selects installed Apple English when available on iOS 26+, otherwise Standard. Accuracy first uses Apple’s high-fidelity translation when available. Leave the phone on the table away from vibrating tools and fans. People can take turns speaking without needing to reset the session.
 
-- **Names or terms** accepts up to 15 comma-separated hints, such as a person's name or a street. These help recognition. They do not force a particular translation.
-- **Vietnamese voice** lets you keep Automatic, use the included Piper voice or download five more voices over Wi-Fi (77 MB). The download selects Yến Nhi (South). Try Ngọc Lan (North) for comparison. Set **How to address the listener** only if you prefer a specific form of address such as cô or chú.
-- **Directional microphone** works best with the back of the iPhone facing the person speaking. The app requests it only on supported microphones. Choose **Wind** for persistent low rumble. Use Normal indoors first.
-- **Focus on first speaker** needs a separate 27 MB download. Switch it on only when one person will speak for a while. Have that person speak first and clearly. Stop and restart for a new person. It may add two seconds, miss replies or let other voices through. It cannot separate people talking simultaneously. The voice reference is discarded when the session ends.
-- **Apple English** on supported iPhones with iOS 26 or later prepares Apple's English speech model over Wi-Fi. Compare it with the standard English recognizer for your speaker's accent. If the system removes its model, prepare it again or switch it off.
+**Vietnamese voice** changes the voice you hear. Try Yến Nhi (South) or Ngọc Lan (North) after downloading the additional five voices (77 MB). The base pack, English upgrade, voice pack and speaker filter can be managed independently. Apple manages its own language assets.
 
-To remove the optional voice or speaker downloads, use the corresponding Remove button. Deleting the base pack leaves those downloads intact. Apple manages its own shared resources.
+Under **Advanced settings** you can compare Standard or Apple English, enter up to 15 recognition hints for those two, or try shorter waits. Selecting Apple English prepares its assets on supported devices. Instant uses Standard in Automatic. Upgrading resets English recognition and timing to Automatic and Accuracy first and turns off first-speaker filtering. The optional filter adds delay and can miss replies. Keep it off for ordinary conversations.
+
+The app saves settings and custom terms locally. No recordings or caption history are saved by the app. Ask the speaker for permission before listening.
 
 ## Start from the Action button or Control Center
 
@@ -67,4 +65,4 @@ Only select an OpenAI engine if you want to stream audio to OpenAI and [pay API 
 
 After setup, turn on Airplane Mode with Wi-Fi off and Bluetooth on. Confirm **Offline** is visible. Start without headphones to check the warning. Connect AirPods and have someone speak continuously, including names, times and prices. Check that later phrases are heard while the first translations are playing. Repeat with the other language. Try locking the screen and removing an AirPod pair during speech. Confirm the phone stays quiet and the microphone indicator clears on disconnection.
 
-Translation follows the speaker with some delay. Noise, overlapping voices, rapid speech and incomplete clauses can cause mistakes. If speech outruns playback, the app combines short phrases and may skip the oldest waiting speech with an on-screen notice. Recording continues. At serious heat levels the phone temporarily reduces processing. Critical temperatures pause use until the phone cools and you tap Start again. Check timing, missed phrases, battery use and heating over a 30-minute conversation on your own phone.
+Translation follows the speaker with some delay. Overlapping voices, rapid speech and noise can cause errors. To stay live, the app can combine clauses or skip older queued speech with an on-screen notice. Quality settings stay active when the phone is warm or Low Power Mode is enabled. Critical temperatures stop the session until the phone cools and you restart. [iOS can still reduce performance](https://support.apple.com/en-us/118431). Check timing, missed phrases, heat and battery over a 30-minute conversation on your own phone.

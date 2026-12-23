@@ -18,12 +18,28 @@ enum Listener: String, CaseIterable {
     case automatic, bac = "bác", co = "cô", chu = "chú", ong = "ông", ba = "bà"
 }
 
+enum EnglishEngine: String {
+    case automatic, apple, standard
+    enum Source { case large, apple, compact }
+
+    func select(pacing: Latency, largeInstalled: Bool, appleInstalled: Bool) -> Source {
+        switch self {
+        case .standard: return .compact
+        case .apple: return .apple
+        case .automatic:
+            if pacing == .instant { return .compact }
+            if largeInstalled { return .large }
+            if appleInstalled { return .apple }
+            return .compact
+        }
+    }
+}
+
 struct EnglishSettings {
     var voice: VietnameseSpeaker = .automatic
     var listener: Listener = .automatic
-    var directed = false
     var focus = false
-    var native = false
+    var engine: EnglishEngine = .automatic
     var phrases = ""
 
     var hints: [String] {
@@ -85,15 +101,21 @@ enum EnglishBoundary {
     ]
 
     static func safe(_ words: [String], cut: Int) -> Bool {
-        let last = words[cut - 1].lowercased()
+        let last = words[cut - 1].lowercased().replacingOccurrences(of: "’", with: "'")
         if last.last.map({ "?!,;".contains($0) }) == true { return true }
         if unfinished.contains(last) { return false }
         guard cut < words.count else { return true }
         let next = words[cut].lowercased().trimmingCharacters(in: .punctuationCharacters)
+        if ["more","less","later","earlier","higher","lower"].contains(last), next == "than" { return false }
+        if ["first","second","third","last","next","this"].contains(last),
+           ["monday","tuesday","wednesday","thursday","friday","saturday","sunday","morning","weekend"].contains(next) { return false }
+        if cut >= 2, ["not","don't","can't","cannot","never","won't"].contains(
+            words[cut - 2].lowercased().replacingOccurrences(of: "’", with: "'")
+        ) { return false }
         if pairs.contains(last + " " + next) { return false }
         if last.contains(where: \.isNumber) || counts.contains(last) {
             if counts.contains(next) || next.contains(where: \.isNumber) ||
-               ["am","pm","dollars","cents","percent","mg","milligrams","tablets","minutes","hours","days","years","o'clock"].contains(next) {
+               ["am","pm","a.m","p.m","dollars","cents","percent","mg","milligrams","tablets","minutes","hours","days","years","o'clock","miles","pounds","weeks","months","bucks","degrees"].contains(next) {
                 return false
             }
         }

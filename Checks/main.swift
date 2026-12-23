@@ -11,7 +11,7 @@ func sessionJSON(_ service: any TranslationService) throws -> NSDictionary {
 
 let options = TranslationOptions()
 check(options.language == .vietnamese && options.engine == .offline && options.captions)
-check(options.service == nil && !options.adaptive && options.latency == .balanced && options.cleanup == .normal)
+check(options.service == nil && !options.adaptive && options.latency == .accuracy && options.cleanup == .normal)
 check(options.speed == .normal && options.eagerness == .medium)
 for language in Language.allCases {
     let service = TranslationOptions(language: language, engine: .translate).service!
@@ -116,14 +116,11 @@ check(pace.multiplier(waiting: 4, enabled: true) == 1.06)
 check(pace.multiplier(waiting: 2, enabled: true) == 1.06)
 check(pace.multiplier(waiting: 1, enabled: true) == 1)
 
-var recovery = ThermalRecovery()
-try recovery.observe(.serious)
-for _ in 0..<11 { try recovery.observe(.fair) }
-check(recovery.reduced)
-try recovery.observe(.nominal)
-check(!recovery.reduced)
+for state: ProcessInfo.ThermalState in [.nominal, .fair, .serious, .serious, .fair] {
+    try CriticalTemperature.check(state)
+}
 do {
-    try recovery.observe(.critical)
+    try CriticalTemperature.check(.critical)
     fatalError("Critical thermal condition ignored")
 } catch StreamFailure.hot {}
 
@@ -134,7 +131,7 @@ check(gain.process(zero, speechActive: false) == zero)
 for _ in 0..<24 { _ = gain.process(quiet, speechActive: true) }
 check(gain.process(quiet, speechActive: true).max()! > 0.01)
 check(gain.process([1, -1, 0, 1, -1], speechActive: true).allSatisfy { abs($0) <= 0.881 })
-print("Passed backlog recovery, steady speed, thermal recovery and quiet-speech gain checks.")
+print("Passed backlog recovery, steady speed, critical-temperature protection and quiet-speech gain checks.")
 var offline = PCM(packetSize: 1024)
 var captured = 0
 for _ in 0..<1800 {
@@ -195,3 +192,31 @@ check(reserve.seconds <= 2.6 && reserve.seconds > 2.4)
 for _ in 0..<50 { reserve.observe(0.01) }
 check(reserve.seconds >= 0.65 && reserve.seconds < 0.7)
 print("Passed adaptive English boundaries, salon and general vocabulary, context isolation, numbers, forms of address and playback reserve.")
+
+let automatic = EnglishEngine.automatic
+check(automatic.select(pacing: .accuracy, largeInstalled: true, appleInstalled: true) == .large)
+check(automatic.select(pacing: .accuracy, largeInstalled: false, appleInstalled: true) == .apple)
+check(automatic.select(pacing: .balanced, largeInstalled: false, appleInstalled: false) == .compact)
+check(automatic.select(pacing: .instant, largeInstalled: true, appleInstalled: true) == .compact)
+check(EnglishEngine.standard.select(pacing: .accuracy, largeInstalled: true, appleInstalled: true) == .compact)
+check(EnglishEngine.apple.select(pacing: .accuracy, largeInstalled: true, appleInstalled: true) == .apple)
+check(!EnglishSettings().focus)
+check(!EnglishBoundary.safe(["You", "don’t", "need", "an", "appointment"], cut: 3))
+check(!EnglishBoundary.safe(["next", "Friday"], cut: 1))
+check(!EnglishBoundary.safe(["please", "come", "at", "3", "p.m."], cut: 4))
+check(!EnglishBoundary.safe(["no", "more", "than", "two"], cut: 2))
+var precise = ClauseBuffer(latency: .accuracy)
+for phrase in ["You can return the shoes but keep the receipt",
+               "Please come back next Friday at five thirty",
+               "The train is late so we should take the bus",
+               "Please replace the card without closing my checking account"] {
+    check(precise.observe(phrase, seconds: 1.5, final: false).isEmpty)
+    check(precise.observe(phrase, seconds: 2.7, final: false).isEmpty)
+    check(precise.observe(phrase, seconds: 3.0, final: true) == [phrase])
+}
+let nonstop = "We were walking around the lake when the rain started"
+_ = precise.observe(nonstop, seconds: 1, final: false)
+let firstPart = precise.observe(nonstop, seconds: 4.6, final: false)
+check(!firstPart.isEmpty)
+check((firstPart + precise.observe(nonstop, seconds: 5, final: true)).joined(separator: " ") == nonstop)
+print("Passed accuracy mode, automatic installed-model selection, continuous speech and everyday requests.")

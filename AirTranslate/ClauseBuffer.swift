@@ -38,7 +38,9 @@ struct ClauseBuffer {
         }
         var result = [String]()
         let matches = zip(previous, words).prefix { pair in pair.0 == pair.1 }.count
-        let reserve = english && latency == .balanced && seconds - lastCut < 3.5 ? 2 : 1
+        let precise = english && latency == .accuracy
+        let deadline = precise ? 4.5 : (latency == .instant ? 2.1 : 3.5)
+        let reserve = english && latency != .instant && seconds - lastCut < deadline ? 2 : 1
         let end = final ? words.count : min(matches, max(0, words.count - reserve))
         if !overlap.isEmpty && (end > 0 || final) {
             for n in (1...overlap.count).reversed() where n <= end {
@@ -47,21 +49,20 @@ struct ClauseBuffer {
             overlap = []
         }
         previous = words
-        let cap = latency == .instant ? 6 : 10
+        let cap = precise ? 14 : (latency == .instant ? 6 : 10)
         while end > committed {
             let upper = min(end, committed + cap)
-            let expired = seconds - lastCut >= (latency == .instant ? 2.1 : 3.5)
+            let expired = seconds - lastCut >= deadline
             // A short instruction may be immediately qualified by a correction.
-            // In Balanced mode keep both halves together until the next pause
-            // or deadline, even if "but" was already stable.
-            if english, latency == .balanced, !final, !expired, words.count - committed <= cap + 2,
-               words[committed...].contains(where: { ["but", "except", "unless"].contains($0) }) {
+            if english, latency != .instant, !final, !expired, words.count - committed <= cap + 2,
+               words[committed...].contains(where: { ["but", "except", "unless", "instead", "without"].contains($0) }) {
                 break
             }
             let boundary = (committed..<upper).last { index in
                 guard index - committed >= 2 else { return false }
                 if english && !EnglishBoundary.safe(words, cut: index + 1) { return false }
                 if let mark = words[index].last, ".,?!;".contains(mark) { return true }
+                if precise && !expired && index - committed < 6 { return false }
                 return index + 1 < words.count && Self.boundaries.contains(words[index + 1])
             }
             let cut: Int
@@ -161,19 +162,8 @@ struct CatchUp {
     }
 }
 
-struct ThermalRecovery {
-    private(set) var reduced = false
-    private var coolTicks = 0
-    mutating func observe(_ state: ProcessInfo.ThermalState) throws {
-        switch state {
-        case .critical: throw StreamFailure.hot
-        case .serious:
-            coolTicks = 0
-            reduced = true
-        default:
-            guard reduced else { return }
-            coolTicks += 1
-            if coolTicks >= 12 { reduced = false }
-        }
+enum CriticalTemperature {
+    static func check(_ state: ProcessInfo.ThermalState) throws {
+        if state == .critical { throw StreamFailure.hot }
     }
 }

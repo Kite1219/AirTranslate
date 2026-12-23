@@ -90,3 +90,28 @@ Windows, native sherpa-onnx models and a Python reproduction of the audio stages
 |Salon, competing voices|35 / 138|33 / 138|
 
 These small sets do not establish performance in a salon. Speaker focus was off. An accelerated run processed 1,827.75 seconds of repeated English in 255 seconds, with 270/270 expected keyword detections across 60 window changes. Some boundary words still split. Vietnamese synthesis ran concurrently for part of that run and generated 824.7 seconds of speech. No Apple translation, physical iPhone microphone, AirPods, locked-screen session, thermal soak or human Vietnamese quality score was involved.
+
+## 1.4 trial — English accuracy with a stationary or moving phone
+
+The English default uses [NVIDIA Nemotron Speech Streaming 0.6B](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) with the [sherpa-onnx 560 ms export](https://k2-fsa.github.io/sherpa/onnx/nemo/nemotron-streaming.html), four CPU threads, greedy streaming decoding and one active recognizer. The chunk size is the model input cadence. End-to-end playback takes longer. The verified download is 463,945,051 bytes, expanding to 661,919,416 bytes. We chose it on observed recognition and throughput. FastConformer remains available under Standard. Apple English uses [SpeechAnalyzer](https://developer.apple.com/videos/play/wwdc2025/277/) on supported devices. We cannot rank Apple's recognizer on this Windows system.
+
+Accuracy first waits up to 4.5 seconds before seeking a forced cut on continuous speech and allows 14 words per clause. Endpoints, complete sentences and safe breaks can trigger earlier. Guard dates, units, negation, corrections and exceptions. Keep [high-fidelity translation](https://developer.apple.com/documentation/translation/translationsession/strategy/highfidelity) selected when installed on iOS 26.4+, including when processing falls behind. Suppress extra context work on sustained backlog. Do not change recognition, denoising or translation quality based on Low Power Mode or warmth. Keep [critical temperature protection](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.enum/critical).
+
+The phone uses its built-in array without forcing the rear microphone. No first-speaker filter is active by default. For Nemotron Normal mode we tested a blend of 75% original signal and 25% aligned GTCRN output. With the old 35/65 blend Nemotron made 35 errors in the 177-word reflective-room trial and 66 with interfering voices. The lighter blend reduced these to 26 and 55. It cost two words on the separate 243-word noisy trial. Use the same blend across topics.
+
+### Windows recognition checks
+
+The new 24-clip set contains eight US and eight UK phone requests from [MINDS-14](https://huggingface.co/datasets/PolyAI/minds14) and eight general English passages from [FLEURS](https://huggingface.co/datasets/google/fleurs). Sample every eleventh entry, retaining the first eight per split with 6–15 words, no digits and at most nine seconds. Upsample 8 kHz phone audio to 16 kHz. Use the same simulated room and word error scoring as before. The other two sets reuse the 1.3 fixtures. Compare the final recognized English before text translation.
+
+| Input | 1.3 | 1.4 |
+|---|---:|---:|
+| Phone and general, original | 31 / 243 | 19 / 243 |
+| Phone and general, room | 75 / 243 | 34 / 243 |
+| Audiobook, original | 11 / 177 | 11 / 177 |
+| Audiobook, room | 22 / 177 | 26 / 177 |
+| Audiobook, competing voices | 65 / 177 | 55 / 177 |
+| Salon, clear | 1 / 138 | 1 / 138 |
+| Salon, room | 10 / 138 | 2 / 138 |
+| Salon, competing voices | 33 / 138 | 1 / 138 |
+
+The new model was weaker on the reverberant audiobook. Synthetic mixtures do not predict a crowded room with speakers at equal volume. Parakeet Unified 560 ms and multilingual Nemotron 3.5 were also tried in a first pass. Neither beat English Nemotron on the salon room set. Running two recognizers together was not justified by this comparison. These development tests reuse clips during tuning and cannot establish translation quality, iPhone speed, maximum distance, energy use or long-session stability. The Apple language model and playback route still require a physical iPhone test.
