@@ -1,5 +1,7 @@
 # AirTranslate
 
+[Download AirTranslate 1.5 for iPhone](https://github.com/Kite1219/AirTranslate/releases/download/v1.5/AirTranslate-1.5.ipa) · [Installation](#install-on-the-iphone) · [Voice comparisons and research](Research/README.md)
+
 One-tap, one-way interpretation for **iPhone with iOS 18 or later**. Set the phone on the table with its microphones unobstructed. The app uses the iPhone microphone while you hear translation in AirPods or wired headphones.
 
 **Offline** is the default for new installations. It needs no account, API key or paid minutes. It downloads speech models and Apple’s language resources during setup. After setup it processes speech on the phone and never switches to an online engine. Existing installations may retain their previous engine selection.
@@ -12,13 +14,18 @@ One-tap, one-way interpretation for **iPhone with iOS 18 or later**. Set the pho
 4. In iPhone Accessibility settings, make sure English (US) and Vietnamese voices are installed. Choose enhanced voices if available. The app selects an installed voice at Start for the translated language. If no Vietnamese system voice is installed it uses the downloaded Piper voice instead. If Apple’s translation resources are missing, download English and Vietnamese in Apple Translate and return to Settings.
 5. Tap **Done**. Connect AirPods, tap **Start Translating**, allow microphone access and wait for **Translating**. Tap **Stop** when finished. Calls or a lost headphone route stop the session. Reconnect and tap Start again.
 
-## Upgrading from 1.3
+## Upgrading to 1.5
 
-Sign the trial with the same Apple account and app ID. Keep the existing installation. On Wi-Fi, hold the gear for 1.5 seconds, choose **Offline → Tiếng Việt** and tap **Download high-accuracy English** (464 MB download, 662 MB installed). If the standard pack is missing, **Set up offline** installs both. Wait for **High-accuracy English installed**, then tap **Done**. To repair a corrupt pack, remove it under **Manage downloads**, then download it again.
+Sign the new IPA with the same Apple account and app ID. Keep the existing installation. The 1.5 trial and this release share the same downloads. If upgrading from 1.3, on Wi-Fi hold the gear for 1.5 seconds, choose **Offline → Tiếng Việt** and tap **Download high-accuracy English** (464 MB download, 662 MB installed). If the standard pack is missing, **Set up offline** installs both. Wait for **High-accuracy English installed**, then tap **Done**.
 
 ## Offline names in 1.5
 
-Keep the same Vietnamese voice and shortcut. There is no extra setup for English pronunciation. The IPA now includes one English voice model and a pronunciation dictionary. When a name like Jennifer or Starbucks is retained in Vietnamese, the app can use a similar English voice just for that name. You may hear the change. UPS stays written as UPS while the voice reads its letters. Unusual names can still be mistranslated, mispronounced or spelled out.
+While stopped, hold the gear for 1.5 seconds. Choose **Offline** and **Tiếng Việt**, then scroll to **Use an English voice for English words** (*Dùng giọng tiếng Anh để đọc từ tiếng Anh*).
+
+- **On by default** — The app uses an English voice for retained English words like Jennifer and Starbucks. UPS stays written as UPS while the voice reads its letters. You may hear the voice change.
+- **Off** — The selected Vietnamese voice reads the whole sentence. It may spell unfamiliar names or pronounce them with a Vietnamese accent.
+
+The choice is saved on this iPhone and applies the next time translation starts, including from the shortcut. Both settings use the same translation and captions. No extra download is needed for this switch. [Compare the voices](https://github.com/Kite1219/AirTranslate/releases/download/v1.5/AirTranslate-1.5-Voice-Samples.zip).
 
 ## Listening
 
@@ -36,7 +43,7 @@ Set up the downloads and microphone permission first. Open Shortcuts, find **Air
 
 This action opens AirTranslate, selects Offline and starts with the saved language and speed. Use it with Settings closed. iOS may require unlocking. Wait for **Translating**, then press the side button to lock. Keep the app running. On iOS 26 or later translation runs independently of the visible screen. Earlier versions use a SwiftUI translation task. Disconnecting headphones or an audio interruption stops the session.
 
-## Get the unsigned IPA from Windows
+## Build your own unsigned IPA from Windows
 
 1. Open [Build unsigned IPA](https://github.com/Kite1219/AirTranslate/actions/workflows/build-ipa.yml). Select a successful run on `main` or use **Run workflow** if you own the repo. The default is `macos-latest`. If Mac capacity is limited, you can select `macos-26-intel` for a manual run. Both produce an arm64 iPhone app.
 2. Sign in to GitHub and download **AirTranslate** under **Artifacts**. Extract the ZIP once to get **AirTranslate.ipa**. Leave the IPA intact.
@@ -44,7 +51,7 @@ This action opens AirTranslate, selects Offline and starts with the saved langua
 
 ```powershell
 git init -b main
-git add .github .gitignore AirTranslate Checks project.yml README.md ARCHITECTURE_RESEARCH.md
+git add .github .gitignore AirTranslate Checks Research project.yml README.md ARCHITECTURE_RESEARCH.md
 git commit -m "Build AirTranslate for iPhone"
 git push -u https://github.com/YOUR-USERNAME/AirTranslate.git main
 ```
@@ -54,7 +61,7 @@ A push to `main` uses a standard macOS runner to verify pinned native libraries,
 ## Install on the iPhone
 
 1. Install [Sideloadly for Windows](https://sideloadly.io/) and its listed desktop iTunes and iCloud prerequisites. Connect your unlocked iPhone via USB and trust the computer.
-2. Select the phone, drag **AirTranslate.ipa** into Sideloadly, enter your Apple Account there and click **Start**. Complete authentication. Sideloadly signs the unsigned app for that phone.
+2. Select the phone, drag **AirTranslate-1.5.ipa** or your own built IPA into Sideloadly, enter your Apple Account there and click **Start**. Complete authentication. Sideloadly signs the unsigned app for that phone.
 3. If prompted, trust the developer under **Settings → General → VPN & Device Management** and enable [Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device) under **Privacy & Security**. Restart and confirm if asked.
 4. [Free personal signing expires after seven days](https://developer.apple.com/help/account/basics/about-your-developer-account). Use Sideloadly’s refresh feature or re-sign with the same account and app ID before expiry.
 

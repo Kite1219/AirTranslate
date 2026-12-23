@@ -37,6 +37,7 @@ enum EnglishEngine: String {
 
 struct EnglishSettings {
     var voice: VietnameseSpeaker = .automatic
+    var useEnglishVoice = true
     var listener: Listener = .automatic
     var focus = false
     var engine: EnglishEngine = .automatic

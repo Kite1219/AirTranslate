@@ -1,0 +1,39 @@
+starbucks s tˈ ɑː ɹ b ʌ k s False
+venmo v ˈ ɛ n m ˌ o ʊ False
+amazon ˈ æ m ɐ zˌ ɑː n False
+walmart wˈ ɔ l m ɑː ɹ t False
+costco kˈ ɔ s t k o ʊ False
+iphone ˈ a ɪ f o ʊ n False
+apple ˈ æ p ə l False
+google ɡˈ uː ɡ ə l False
+seattle s iːˈ æ ɾ ə l False
+zelle z ˈ ɛ l False
+target tˈ ɑː ɹ ɡ ɪ t False
+paypal p ˈ e ɪ p ˌ æ l False
+uber jˈ uː b ɚ False
+facebook f ˈ e ɪ s b ʊ k False
+pizza pˈ iː t s ə False
+netflix n ˈ ɛ t f l ɪ k s False
+kevin kˈ ɛ v ɪ n False
+michael mˈ a ɪ k ə l False
+jennifer d ʒˈ ɛ n ɪ f ɚ False
+MIX regional.onnx 4 5.897868480725624 Personal banner spots in MSN
+TEST ['starbucks', 'venmo', 'amazon', 'walmart', 'costco'] There are
+TEST ['iphone', 'apple', 'google', 'seattle', 'zelle'] I phone
+TEST ['target', 'paypal', 'uber', 'facebook', 'pizza'] Harry Face should be
+TEST ['netflix', 'kevin', 'michael', 'jennifer'] Netflix gave me makeup
+MIX regional.onnx 0 4.957460317460318 The second are starboards
+TEST ['starbucks', 'venmo', 'amazon', 'walmart', 'costco'] Sourdough
+TEST ['iphone', 'apple', 'google', 'seattle', 'zelle'] Iphone Uvo
+TEST ['target', 'paypal', 'uber', 'facebook', 'pizza']
+TEST ['netflix', 'kevin', 'michael', 'jennifer'] Netflix KV Make or
+MIX regional.onnx 2 4.724172335600907 To set up at a stomachs but
+TEST ['starbucks', 'venmo', 'amazon', 'walmart', 'costco'] Sarbos, then more and more
+TEST ['iphone', 'apple', 'google', 'seattle', 'zelle'] Iphone
+TEST ['target', 'paypal', 'uber', 'facebook', 'pizza'] Three type of rupee
+TEST ['netflix', 'kevin', 'michael', 'jennifer'] Netflix can make all
+MIX installed/voice.onnx 0 4.1099319727891155 To set up
+TEST ['starbucks', 'venmo', 'amazon', 'walmart', 'costco']
+TEST ['iphone', 'apple', 'google', 'seattle', 'zelle']
+TEST ['target', 'paypal', 'uber', 'facebook', 'pizza'] Hi hello
+TEST ['netflix', 'kevin', 'michael', 'jennifer']

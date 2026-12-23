@@ -212,7 +212,8 @@ struct SpokenNames {
 
     /// Empty means normal Vietnamese. Adjacent English words share a single
     /// synthesis request. Initialisms expand only for speech, never captions.
-    func parts(for speech: String, vietnamese: Set<String>) -> [SpeechPart] {
+    func parts(for speech: String, vietnamese: Set<String>, useEnglishVoice: Bool) -> [SpeechPart] {
+        guard useEnglishVoice else { return [] }
         var result: [SpeechPart] = []
         var cursor = speech.startIndex
         for range in Self.ranges(in: speech) {

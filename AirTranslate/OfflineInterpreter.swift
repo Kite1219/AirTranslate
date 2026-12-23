@@ -129,6 +129,7 @@ final class OfflineInterpreter: Identifiable {
         }
         if options.language == .vietnamese {
             vocabulary = try await narrator.prepare(speaker, system: installedVoice != nil)
+            guard options.english.useEnglishVoice else { return }
             let male = speaker == .quangHuy || installedVoice?.gender == .male
             let voices = AVSpeechSynthesisVoice.speechVoices().filter {
                 $0.language == "en-US" && !$0.voiceTraits.contains(.isPersonalVoice)
@@ -253,7 +254,8 @@ final class OfflineInterpreter: Identifiable {
                     }
                     if options.captions { onCaption?(text) }
                     let speech = vietnamese ? InterpreterContext.spoken(text) : text
-                    let parts = names?.parts(for: speech, vietnamese: vocabulary) ?? []
+                    let parts = names?.parts(for: speech, vietnamese: vocabulary,
+                                             useEnglishVoice: options.english.useEnglishVoice) ?? []
                     if translated.append(.init(text: speech, time: entry.time, epoch: entry.epoch, parts: parts)) {
                         onSkipped?()
                     }

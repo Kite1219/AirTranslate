@@ -30,6 +30,12 @@ final class ParentFlowTests: XCTestCase {
         saveScreen("Engine")
         app.swipeUp()
         XCTAssertTrue(app.buttons["Set up offline"].waitForExistence(timeout: 4))
+        let pronunciation = app.switches.matching(identifier: "useEnglishVoice").firstMatch
+        XCTAssertTrue(pronunciation.waitForExistence(timeout: 4))
+        XCTAssertEqual(pronunciation.value as? String, "1")
+        pronunciation.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(pronunciation.value as? String, "0")
+        saveScreen("Vietnamese voice only")
         XCTAssertFalse(app.switches["Adaptive catch-up"].exists)
         let advanced = app.descendants(matching: .any)["Advanced settings"].firstMatch
         XCTAssertTrue(advanced.waitForExistence(timeout: 4))
@@ -43,6 +49,7 @@ final class ParentFlowTests: XCTestCase {
         let live = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "gpt-live-1.2")).firstMatch
         XCTAssertTrue(live.waitForExistence(timeout: 3))
         live.tap()
+        XCTAssertFalse(pronunciation.exists)
         XCTAssertTrue(app.staticTexts["Speed"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Eagerness"].exists)
         app.swipeUp()
@@ -62,6 +69,11 @@ final class ParentFlowTests: XCTestCase {
         local.tap()
         XCTAssertTrue(app.staticTexts["Speed"].waitForExistence(timeout: 3))
         XCTAssertEqual(app.secureTextFields.count, 0)
+        app.swipeUp()
+        XCTAssertTrue(pronunciation.waitForExistence(timeout: 4))
+        XCTAssertEqual(pronunciation.value as? String, "0")
+        pronunciation.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(pronunciation.value as? String, "1")
         app.buttons["Done"].tap()
 
         app.terminate()

@@ -62,11 +62,13 @@ struct EnglishControls: View {
     }
 
     var body: some View {
-        if english && ready {
+        if english {
             Section {
-                voice.disabled(downloads.running != nil)
+                if ready { voice.disabled(downloads.running != nil) }
+                Toggle("Use an English voice for English words", isOn: settings.$useEnglishVoice)
+                    .accessibilityIdentifier("useEnglishVoice")
             } footer: {
-                Text("Choose the voice you hear. This does not change the translation.")
+                Text("Turn off to hear the Vietnamese voice read everything, including names like Starbucks. Captions stay the same.")
             }
         }
         Section {

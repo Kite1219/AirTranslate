@@ -24,6 +24,24 @@ final class OfflineModelTests: XCTestCase {
         XCTAssertGreaterThan(audio.count, 12000)
         XCTAssertTrue(audio.allSatisfy(\.isFinite))
         XCTAssertTrue(audio.contains { abs($0) > 0.01 })
+        let plan = SpokenNames(source: "Meet at Starbucks.")
+        let caption = plan.caption("Hẹn gặp ở Starbucks.")
+        let plain = plan.parts(for: caption, vietnamese: voice.vocabulary, useEnglishVoice: false)
+        XCTAssertTrue(plain.isEmpty)
+        let single = try XCTUnwrap(voice.synthesize(caption))
+        XCTAssertTrue(single.contains { abs($0) > 0.01 })
+        let parts = plan.parts(for: caption, vietnamese: voice.vocabulary, useEnglishVoice: true)
+        XCTAssertEqual(parts.map(\.english), [false, true])
+        let english = try NameVoice()
+        var audioJoin = VoiceJoin()
+        for part in parts {
+            let samples = part.english
+                ? english.audio(part.text, speaker: .compact, multiplier: 1, useSystemForUnknown: true)
+                : voice.synthesize(part.text)
+            XCTAssertTrue(audioJoin.append(try XCTUnwrap(samples), part: part))
+        }
+        XCTAssertGreaterThan(audioJoin.samples.count, 12000)
+        XCTAssertTrue(audioJoin.samples.allSatisfy(\.isFinite))
         try Data([0, 1]).write(to: folder.appending(path: "silero.onnx"))
         do {
             try await ModelPack.verify(in: folder)
