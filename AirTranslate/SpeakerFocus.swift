@@ -115,8 +115,9 @@ final class SpeakerFocus {
     /// against the aligned input instead of imposing a fixed distance cutoff.
     func isolate(_ samples: [Float]) throws -> [Float] {
         batch.append(contentsOf: samples)
-        // Match the gate interval. The first extra frame covers the STFT delay.
-        let minimum = input.isEmpty ? 2560 : 2048
+        // Process two energy intervals per call. Four calls fill one voice
+        // check. The first extra frame covers the STFT delay.
+        let minimum = 4096 + (input.isEmpty ? 512 : 0)
         guard batch.count >= minimum else { return [] }
         guard locked, let result = SherpaOnnxOnlineSpeechDenoiserRun(
             isolation, batch, Int32(batch.count), 16000
