@@ -118,7 +118,7 @@ final class SpeechFrontEnd {
         if let denoiser { SherpaOnnxDestroyOnlineSpeechDenoiser(denoiser) }
     }
 
-    func resetAfterGap() {
+    func resetAfterGap() throws {
         if let stream { SherpaOnnxDestroyOnlineStream(stream) }
         stream = nil
         SherpaOnnxVoiceActivityDetectorReset(vad)
@@ -129,7 +129,7 @@ final class SpeechFrontEnd {
         speechSamples = 0
         lastPass = 0
         active = false
-        focus?.resetWindow()
+        try focus?.resetWindow()
         leveler = SpeechLeveler()
         buffer = ClauseBuffer(latency: options.latency, english: options.language == .vietnamese)
     }
@@ -159,8 +159,17 @@ final class SpeechFrontEnd {
         }
         let leveled = options.language == .english ? samples :
             leveler.process(samples, speechActive: active, wind: options.cleanup == .wind)
-        let cleaned = try clean(leveled)
-        return focus?.process(cleaned) ?? cleaned
+        if let focus {
+            if focus.locked { return try focus.isolate(leveled) }
+            try focus.observe(leveled)
+        }
+        // Drain the final dry tail when handing over to the isolator.
+        var cleaned = try clean(leveled)
+        if focus?.locked == true {
+            cleaned.append(contentsOf: delay)
+            delay.removeAll()
+        }
+        return cleaned
     }
 
     private func detect(_ cleaned: [Float]) -> Bool {
@@ -175,7 +184,7 @@ final class SpeechFrontEnd {
         let cleaned = try condition(samples)
         guard !cleaned.isEmpty else { return [] }
         if cleaned.count <= 512 { return try recognize(cleaned) }
-        // Speaker focus returns verified windows in bursts. Preserve the
+        // Speaker isolation returns short groups of samples. Preserve the
         // original 32 ms cadence for endpointing and decoder updates.
         var result = [String]()
         for start in stride(from: 0, to: cleaned.count, by: 512) {

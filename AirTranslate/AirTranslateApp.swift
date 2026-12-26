@@ -29,7 +29,8 @@ struct Preferences: DynamicProperty {
     @AppStorage("vnVoice") var voice: VietnameseSpeaker = .automatic
     @AppStorage("useEnglishVoice") var useEnglishVoice = true
     @AppStorage("vnAddress") var listener: Listener = .automatic
-    @AppStorage("onlyFirstVoice") var focus = false
+    @AppStorage("isolateConversation") var focus = true
+    @AppStorage("removeFillers") var removeFillers = true
     @AppStorage("englishRecognition") var englishEngine: EnglishEngine = .automatic
     @AppStorage("recognitionHints") var phrases = ""
 
@@ -39,6 +40,7 @@ struct Preferences: DynamicProperty {
                            latency: language == .vietnamese ? englishPacing : latency,
                            cleanup: cleanup, adaptive: adaptive,
                            english: EnglishSettings(voice: voice, useEnglishVoice: useEnglishVoice, listener: listener,
-                                                    focus: focus, engine: englishEngine, phrases: phrases))
+                                                    focus: focus, removeFillers: removeFillers, engine: englishEngine,
+                                                    phrases: phrases))
     }
 }

@@ -17,7 +17,11 @@ https://huggingface.co/CakeByVPBank/piper-pgl-v4-vi_VN-version39_epoch39/tree/8e
 Piper TTS by Michael Hansen, rhasspy/piper-voices, OHF-Voice/piper1-gpl (training fork).
 The local installer adds ONNX metadata for sherpa-onnx. Voice parameters and weights are unchanged.
 
-Optional WeSpeaker ResNet34_LM speaker model by the WeSpeaker project.
+VoxLock by Arbaz Siddiqui, Apache License 2.0. See VoxLock-LICENSE.txt.
+https://github.com/arbazsiddiqui/voxlock
+INT8 export via https://github.com/arbazsiddiqui/voxlock/releases/tag/sherpa-onnx-models-v2
+
+WeSpeaker ResNet34_LM speaker model by the WeSpeaker project.
 https://github.com/wenet-e2e/wespeaker/blob/master/docs/pretrained.md
 https://huggingface.co/Wespeaker/wespeaker-resnet34-LM
 VoxCeleb models use Creative Commons Attribution 4.0.

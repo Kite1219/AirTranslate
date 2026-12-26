@@ -7,6 +7,7 @@ import subprocess
 import tarfile
 import zipfile
 import english_voice
+import customer_voice
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
@@ -61,6 +62,7 @@ if __name__ == "__main__":
         fixtures()
     else:
         VENDOR.mkdir(parents=True, exist_ok=True)
+        customer_voice.prepare(BUILD / "SpeakerV2", fetch)
         english_voice.prepare(VENDOR / "names", BUILD / "NameVoice", fetch)
         for url, digest in LIBRARIES:
             dest = VENDOR / Path(url).name

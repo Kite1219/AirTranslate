@@ -88,10 +88,6 @@
 "Download 5 regional voices · 77 MB" = "Tải 5 giọng Bắc và Nam · 77 MB";
 "Remove regional voices" = "Xóa các giọng Bắc và Nam";
 "How to address the listener" = "Cách xưng hô với người nghe";
-"Focus on first speaker" = "Tập trung vào người nói đầu tiên";
-"Remove speaker model" = "Xóa mô hình lọc người nói";
-"Download speaker focus · 27 MB" = "Tải mô hình lọc người nói · 27 MB";
-"Focus learns the first clear voice for this session. It adds about two seconds and can miss replies. Stop and restart for a new speaker." = "Ứng dụng ghi nhớ giọng nói rõ đầu tiên trong lần dịch này. Bản dịch sẽ chậm thêm khoảng 2 giây và có thể bỏ sót câu trả lời. Dừng rồi bật lại để đổi người nói.";
 "Apple English" = "Nhận dạng tiếng Anh của Apple";
 "Preparing Apple English…" = "Đang chuẩn bị gói tiếng Anh của Apple…";
 "Names or terms, separated by commas" = "Tên hoặc từ thường dùng, cách nhau bằng dấu phẩy";
@@ -120,3 +116,6 @@
 "Turn off to hear the Vietnamese voice read everything, including names like Starbucks. Captions stay the same." = "Tắt để giọng tiếng Việt đọc cả câu, kể cả những tên như Starbucks. Phụ đề vẫn giữ nguyên.";
 "Up to 15 hints for standard or Apple English. Stored on this iPhone." = "Tối đa 15 gợi ý cho gói Tiêu chuẩn hoặc gói nhận dạng tiếng Anh của Apple. Lưu trên iPhone này.";
 "Set the phone down anywhere nearby. Everyone can speak in turn. No aiming or voice training needed." = "Đặt điện thoại ở gần để nghe mọi người nói lần lượt. Không cần hướng máy hay tập nhận diện giọng nói.";
+"Remove filler sounds" = "Lọc từ đệm (um, uh, ờm, ừm)";
+"Focus on one speaker" = "Tập trung vào một người nói";
+"Start when the person you want to hear begins speaking. Let them speak clearly for a few seconds. Stop and start again to change speakers." = "Bấm Bắt đầu khi người bạn muốn nghe bắt đầu nói. Để họ nói rõ trong vài giây. Muốn đổi người, hãy bấm Dừng rồi bắt đầu lại.";

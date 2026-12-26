@@ -39,7 +39,8 @@ struct EnglishSettings {
     var voice: VietnameseSpeaker = .automatic
     var useEnglishVoice = true
     var listener: Listener = .automatic
-    var focus = false
+    var focus = true
+    var removeFillers = true
     var engine: EnglishEngine = .automatic
     var phrases = ""
 

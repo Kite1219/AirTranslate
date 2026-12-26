@@ -19,6 +19,9 @@ targets:
       - path: AirTranslate
         excludes:
           - Info.plist
+      - path: build/SpeakerV2
+        type: folder
+        buildPhase: resources
       - path: build/NameVoice
         type: folder
         buildPhase: resources
@@ -34,7 +37,7 @@ targets:
         SWIFT_VERSION: "5.0"
         SWIFT_OBJC_BRIDGING_HEADER: AirTranslate/PackBridge.h
         MARKETING_VERSION: "1.5"
-        CURRENT_PROJECT_VERSION: "7"
+        CURRENT_PROJECT_VERSION: "8"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     scheme:
       testTargets: [OfflineModelTests, ParentFlowTests]

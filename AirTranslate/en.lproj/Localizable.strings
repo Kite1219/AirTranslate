@@ -88,10 +88,6 @@
 "Download 5 regional voices · 77 MB" = "Download 5 regional voices · 77 MB";
 "Remove regional voices" = "Remove regional voices";
 "How to address the listener" = "How to address the listener";
-"Focus on first speaker" = "Focus on first speaker";
-"Remove speaker model" = "Remove speaker model";
-"Download speaker focus · 27 MB" = "Download speaker focus · 27 MB";
-"Focus learns the first clear voice for this session. It adds about two seconds and can miss replies. Stop and restart for a new speaker." = "Focus learns the first clear voice for this session. It adds about two seconds and can miss replies. Stop and restart for a new speaker.";
 "Apple English" = "Apple English";
 "Preparing Apple English…" = "Preparing Apple English…";
 "Names or terms, separated by commas" = "Names or terms, separated by commas";
@@ -120,3 +116,6 @@
 "Turn off to hear the Vietnamese voice read everything, including names like Starbucks. Captions stay the same." = "Turn off to hear the Vietnamese voice read everything, including names like Starbucks. Captions stay the same.";
 "Up to 15 hints for standard or Apple English. Stored on this iPhone." = "Up to 15 hints for standard or Apple English. Stored on this iPhone.";
 "Set the phone down anywhere nearby. Everyone can speak in turn. No aiming or voice training needed." = "Set the phone down anywhere nearby. Everyone can speak in turn. No aiming or voice training needed.";
+"Remove filler sounds" = "Remove filler sounds";
+"Focus on one speaker" = "Focus on one speaker";
+"Start when the person you want to hear begins speaking. Let them speak clearly for a few seconds. Stop and start again to change speakers." = "Start when the person you want to hear begins speaking. Let them speak clearly for a few seconds. Stop and start again to change speakers.";

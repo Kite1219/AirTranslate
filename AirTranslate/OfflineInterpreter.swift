@@ -26,13 +26,13 @@ private actor Decoder {
 
     func filter(_ bytes: Data, discontinuity: Bool) throws -> [Float] {
         guard let model else { throw StreamFailure.models }
-        if discontinuity { model.resetAfterGap() }
+        if discontinuity { try model.resetAfterGap() }
         return try model.inputForApple(bytes)
     }
 
     func process(_ bytes: Data, discontinuity: Bool) throws -> RecognitionUpdate {
         guard let model else { throw StreamFailure.models }
-        if discontinuity { model.resetAfterGap() }
+        if discontinuity { try model.resetAfterGap() }
         let parts = try model.accept(bytes)
         return RecognitionUpdate(clauses: parts, following: model.following)
     }
@@ -180,14 +180,19 @@ final class OfflineInterpreter: Identifiable {
 
     private func submit(_ update: RecognitionUpdate) {
         guard !stopped, !update.clauses.isEmpty else { return }
-        for (index, clause) in update.clauses.enumerated() {
+        let sourceLang: Language = options.language == .vietnamese ? .english : .vietnamese
+        for (index, rawClause) in update.clauses.enumerated() {
+            let clause = options.english.removeFillers
+                ? FillerFilter.strip(rawClause, language: sourceLang)
+                : rawClause
+            guard !clause.isEmpty else { continue }
             let right = index + 1 < update.clauses.count ? update.clauses[index + 1] : update.following
             if pending.append(.init(text: clause, time: .now, following: right, epoch: epoch)) {
                 epoch += 1
                 onSkipped?()
             }
         }
-        input.continuation.yield()
+        if !pending.isEmpty { input.continuation.yield() }
     }
 
     func translate(using translator: Translation.TranslationSession) async {
