@@ -1,25 +1,20 @@
 import Foundation
 import SherpaOnnxC
 
-/// A fresh reference per Start. Run only on the serial decoder worker.
-/// Pass the opening words to recognition while finding a consistent voice.
+/// A short-lived guide for overlapping speech, owned by the decoder worker.
 final class SpeakerFocus {
     private var extractor: OpaquePointer?
     private var vad: OpaquePointer?
     private var isolation: OpaquePointer?
-    private var first = [Float]()
-    private var reference = [Float]()
-    private var window = [Float]()
-    private var quiet = 0
-    private var batch = [Float]()
-    private var input = [Float]()
-    private var output = [Float]()
-    private var hangover = 0
+    private let size = 16384
+    private var pending = [Float]()
+    private var separated = [Float]()
+    private var primed = false
+    private var candidates = [(audio: [Float], voice: [Float])]()
     private var target = [Float]()
-    private var check = [Float]()
-    private var continuing = false
-    var locked: Bool { !reference.isEmpty }
-
+    private var missed = 0
+    private var age = 0
+    private var overlap = OverlapConfirmation()
     init(folder: URL) throws {
         guard let root = Bundle.main.resourceURL?.appending(path: "SpeakerV2") else {
             throw StreamFailure.models
@@ -61,108 +56,108 @@ final class SpeakerFocus {
         if let vad { SherpaOnnxDestroyVoiceActivityDetector(vad) }
     }
 
-    func resetWindow() throws {
-        quiet = 0
-        first.removeAll()
-        window.removeAll()
-        batch.removeAll()
-        input.removeAll()
-        output.removeAll()
-        hangover = 0
-        check.removeAll()
-        continuing = false
+    func resetWindow() {
+        pending.removeAll()
+        candidates.removeAll()
         SherpaOnnxVoiceActivityDetectorReset(vad)
+        forget()
+    }
+
+    private func forget() {
+        target.removeAll()
+        separated.removeAll(keepingCapacity: true)
+        missed = 0
+        age = 0
+        overlap = OverlapConfirmation()
+        primed = false
         SherpaOnnxOnlineSpeechDenoiserReset(isolation)
-        if locked { try enroll() }
     }
 
-    private func enroll() throws {
-        guard SherpaOnnxOnlineSpeechDenoiserSetVoiceSample(
-            isolation, reference, Int32(reference.count), 16000
-        ) == 0 else { throw StreamFailure.models }
+    private func dot(_ a: [Float], _ b: [Float]) -> Float {
+        zip(a, b).reduce(Float.zero) { $0 + $1.0 * $1.1 }
     }
 
-    func observe(_ samples: [Float]) throws {
-        guard !locked else { return }
-        SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad, samples, Int32(samples.count))
-        while SherpaOnnxVoiceActivityDetectorEmpty(vad) == 0 { SherpaOnnxVoiceActivityDetectorPop(vad) }
-        guard SherpaOnnxVoiceActivityDetectorDetected(vad) != 0 else {
-            quiet = min(94, quiet + 1)
-            if quiet == 94 && (!window.isEmpty || !first.isEmpty) {
-                window.removeAll()
-                first.removeAll()
+    // The unseparated stream always drives voice changes. Never use a previous
+    // speaker's extracted audio to decide whether somebody new is speaking.
+    func process(_ samples: [Float]) throws -> [Float] {
+        pending.append(contentsOf: samples)
+        let lookahead = 384
+        if !target.isEmpty {
+            // Spread inference across four calls per decision. On a voice change
+            // the unconsumed lookahead remains in pending for the next model.
+            while separated.count < size, pending.count >= separated.count + 4096 + lookahead {
+                let start = separated.count + (primed ? lookahead : 0)
+                let end = separated.count + 4096 + lookahead
+                let chunk = Array(pending[start..<end])
+                guard let result = SherpaOnnxOnlineSpeechDenoiserRun(
+                    isolation, chunk, Int32(chunk.count), 16000
+                ) else { throw StreamFailure.models }
+                defer { SherpaOnnxDestroyDenoisedAudio(result) }
+                guard result.pointee.n == 4096, let data = result.pointee.samples else {
+                    throw StreamFailure.models
+                }
+                let values = UnsafeBufferPointer(start: data, count: 4096)
+                guard values.allSatisfy(\.isFinite) else { throw StreamFailure.models }
+                separated.append(contentsOf: values)
+                primed = true
             }
-            return
         }
-        quiet = 0
-        window.append(contentsOf: samples)
-        guard window.count >= 24576 else { return }
-        let current = window
-        window = []
-        if !first.isEmpty, let a = embedding(first), let b = embedding(current),
-           zip(a, b).reduce(Float.zero, { $0 + $1.0 * $1.1 }) >= 0.24 {
-            reference = first + current
-            first = []
-            try enroll()
-            guard let voice = embedding(reference) else { throw StreamFailure.models }
-            target = voice
+        guard pending.count >= size + lookahead else { return [] }
+        let block = Array(pending.prefix(size))
+        pending.removeFirst(size)
+        var voiced = 0
+        block.withUnsafeBufferPointer { audio in
+            for i in stride(from: 0, to: size, by: 512) {
+                SherpaOnnxVoiceActivityDetectorAcceptWaveform(vad, audio.baseAddress!.advanced(by: i), 512)
+                while SherpaOnnxVoiceActivityDetectorEmpty(vad) == 0 {
+                    SherpaOnnxVoiceActivityDetectorPop(vad)
+                }
+                if SherpaOnnxVoiceActivityDetectorDetected(vad) != 0 { voiced += 1 }
+            }
+        }
+        let voice = voiced >= 6 ? embedding(block) : nil
+        let match = voice.map { dot($0, target) } ?? 0
+        var mixed: [Float]?
+        if !target.isEmpty {
+            let proposed = match >= 0.10 ? emphasize(block) : nil
+            if overlap.observe(proposed != nil) { mixed = proposed }
+            separated.removeAll(keepingCapacity: true)
+            age += 1
+            missed = match >= 0.18 || mixed != nil ? 0 : missed + 1
+            if missed >= 2 || age >= 12 { forget() }
+        }
+
+        // A quick reply is heard but can't replace the reference. Three
+        // consistent windows allow a new speaker to guide overlap suppression.
+        if voiced >= 14, let voice, mixed == nil, match < 0.18 {
+            if candidates.contains(where: { dot(voice, $0.voice) < 0.22 }) { candidates.removeAll() }
+            candidates.append((block, voice))
+            if candidates.count == 3 {
+                let audio = candidates.flatMap { $0.audio }
+                candidates.removeAll()
+                if let vector = embedding(audio) {
+                    forget()
+                    guard SherpaOnnxOnlineSpeechDenoiserSetVoiceSample(
+                        isolation, audio, Int32(audio.count), 16000
+                    ) == 0 else { throw StreamFailure.models }
+                    target = vector
+                }
+            }
         } else {
-            first = current
+            candidates.removeAll()
         }
+        return mixed ?? block
     }
 
-    /// Reduce faint remnants of competing voices. Compare energy
-    /// against the aligned input instead of imposing a fixed distance cutoff.
-    func isolate(_ samples: [Float]) throws -> [Float] {
-        batch.append(contentsOf: samples)
-        // Process two energy intervals per call. Four calls fill one voice
-        // check. The first extra frame covers the STFT delay.
-        let minimum = 4096 + (input.isEmpty ? 512 : 0)
-        guard batch.count >= minimum else { return [] }
-        guard locked, let result = SherpaOnnxOnlineSpeechDenoiserRun(
-            isolation, batch, Int32(batch.count), 16000
-        ) else { throw StreamFailure.models }
-        defer { SherpaOnnxDestroyDenoisedAudio(result) }
-        input.append(contentsOf: batch)
-        batch.removeAll(keepingCapacity: true)
-        let count = Int(result.pointee.n)
-        guard input.count <= 32000, count >= 0, count + output.count <= input.count else {
-            throw StreamFailure.models
-        }
-        if count > 0 {
-            guard let data = result.pointee.samples else { throw StreamFailure.models }
-            let values = UnsafeBufferPointer(start: data, count: count)
-            guard values.allSatisfy(\.isFinite) else { throw StreamFailure.models }
-            output.append(contentsOf: values)
-        }
-        var accepted = [Float]()
-        let size = 2048
-        while output.count >= size {
-            let dry = input.prefix(size).reduce(Float.zero) { $0 + $1 * $1 }
-            let wet = output.prefix(size).reduce(Float.zero) { $0 + $1 * $1 }
-            if wet > max(0.000001, dry * 0.0081) { hangover = 3 }
-            if hangover > 0 {
-                accepted.append(contentsOf: output.prefix(size))
-                hangover -= 1
-            } else {
-                accepted.append(contentsOf: repeatElement(0, count: size))
-            }
-            input.removeFirst(size)
-            output.removeFirst(size)
-        }
-        // A competing voice can survive extraction, especially when the
-        // selected speaker is silent. Check the isolated signal itself.
-        check.append(contentsOf: accepted)
-        guard check.count >= 16384 else { return [] }
-        let block = Array(check.prefix(16384))
-        check.removeFirst(block.count)
-        var score: Float = 0
-        if block.contains(where: { abs($0) > 0.001 }), let vector = embedding(block) {
-            score = zip(target, vector).reduce(Float.zero) { $0 + $1.0 * $1.1 }
-        }
-        let keep = score >= (continuing ? 0.12 : 0.24)
-        continuing = score >= 0.24
-        return keep ? block : [Float](repeating: 0, count: block.count)
+    // Only emphasize a verified voice when extraction actually differs from
+    // the ordinary cleaned speech. Never mute an unmatched customer.
+    private func emphasize(_ block: [Float]) -> [Float]? {
+        let dry = dot(block, block)
+        let wet = dot(separated, separated)
+        guard dry > 0.000001, wet > dry * 0.04, wet < dry * 1.3225,
+              dot(block, separated) < 0.94 * (dry * wet).squareRoot(),
+              let voice = embedding(separated), dot(voice, target) >= 0.24 else { return nil }
+        return ConversationMix.render(block, separated)
     }
 
     private func embedding(_ audio: [Float]) -> [Float]? {

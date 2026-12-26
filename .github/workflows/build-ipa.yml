@@ -50,7 +50,7 @@ jobs:
           xcodegen generate
       - name: Verify stream contracts
         run: |
-          xcrun swiftc AirTranslate/TranslationProtocol.swift AirTranslate/ClauseBuffer.swift AirTranslate/InterpreterContext.swift AirTranslate/SpokenNames.swift AirTranslate/SpeechLeveler.swift AirTranslate/FillerFilter.swift Checks/main.swift -o "$RUNNER_TEMP/check-stream"
+          xcrun swiftc AirTranslate/TranslationProtocol.swift AirTranslate/ClauseBuffer.swift AirTranslate/InterpreterContext.swift AirTranslate/SpokenNames.swift AirTranslate/SpeechLeveler.swift AirTranslate/FillerFilter.swift AirTranslate/ConversationMix.swift Checks/main.swift -o "$RUNNER_TEMP/check-stream"
           "$RUNNER_TEMP/check-stream"
       - name: Build unsigned iPhone Release
         run: |

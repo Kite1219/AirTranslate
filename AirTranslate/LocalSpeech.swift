@@ -129,7 +129,7 @@ final class SpeechFrontEnd {
         speechSamples = 0
         lastPass = 0
         active = false
-        try focus?.resetWindow()
+        focus?.resetWindow()
         leveler = SpeechLeveler()
         buffer = ClauseBuffer(latency: options.latency, english: options.language == .vietnamese)
     }
@@ -159,16 +159,8 @@ final class SpeechFrontEnd {
         }
         let leveled = options.language == .english ? samples :
             leveler.process(samples, speechActive: active, wind: options.cleanup == .wind)
-        if let focus {
-            if focus.locked { return try focus.isolate(leveled) }
-            try focus.observe(leveled)
-        }
-        // Drain the final dry tail when handing over to the isolator.
-        var cleaned = try clean(leveled)
-        if focus?.locked == true {
-            cleaned.append(contentsOf: delay)
-            delay.removeAll()
-        }
+        let cleaned = try clean(leveled)
+        if let focus { return try focus.process(cleaned) }
         return cleaned
     }
 

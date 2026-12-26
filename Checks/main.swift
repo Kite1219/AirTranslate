@@ -282,3 +282,26 @@ check(FillerFilter.strip("Cái này bao nhiêu tiền à?", language: .vietnames
 check(FillerFilter.strip("Ừ", language: .vietnamese) == "Ừ")
 check(FillerFilter.strip("Ừm, ờm.", language: .vietnamese).isEmpty)
 print("Passed FillerFilter checks.")
+
+let ordinarySpeech = [Float](repeating: 0.25, count: 16384)
+let absentVoice = [Float](repeating: 0, count: 16384)
+check(ConversationMix.render(ordinarySpeech, absentVoice) == ordinarySpeech)
+check(ConversationMix.render(ordinarySpeech, ordinarySpeech) == ordinarySpeech)
+var competing = [Float](repeating: 0.125, count: 16384)
+competing.replaceSubrange(2048..<4096, with: absentVoice.prefix(2048))
+let guided = ConversationMix.render(ordinarySpeech, competing)
+check(guided.count == ordinarySpeech.count && guided.first == 0.25 && guided.last == 0.25)
+check(abs(guided[1000] - 0.15) < 0.00001)
+check(guided[2048..<4096].allSatisfy { $0 == 0.25 })
+print("Passed conversational audio preservation, missing voice, emphasis and edge checks.")
+
+var evidence = OverlapConfirmation()
+for _ in 0..<36000 {
+    let onset = evidence.observe(true)
+    let sustained = evidence.observe(true)
+    let end = evidence.observe(false)
+    let reply = evidence.observe(true)
+    let pause = evidence.observe(false)
+    check(!onset && sustained && !end && !reply && !pause)
+}
+print("Passed 180,000 overlap decisions, turn changes and brief replies.")

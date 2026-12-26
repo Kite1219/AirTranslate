@@ -61,9 +61,9 @@ struct EnglishControls: View {
     var body: some View {
         if english {
             Section {
-                Toggle("Focus on one speaker", isOn: settings.$focus)
+                Toggle("Automatic conversation focus", isOn: settings.$focus)
                     .accessibilityIdentifier("speakerFocus")
-                Text("Start when the person you want to hear begins speaking. Let them speak clearly for a few seconds. Stop and start again to change speakers.")
+                Text("Start once. Speakers can take turns without restarting. Overlapping voices may still mix.")
                     .font(.footnote).foregroundStyle(.secondary)
                 if ready { voice.disabled(downloads.running != nil) }
                 Toggle("Use an English voice for English words", isOn: settings.$useEnglishVoice)
